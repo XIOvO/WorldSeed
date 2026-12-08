@@ -1,0 +1,21 @@
+# ADR-011 — Typed decision provider (R4.1.2-B1)
+
+Status: user approved 2026-12-07, additive read-only service. No change to frozen core.
+
+## Context and decision
+
+Jev pilot (third-party service, reported `jev-1.14.0`): 24 distinct cases, 22 intent and 22 destination correct, 20 jointly correct, zero observed direct-action false positives over 14 non-direct cases, median 1424 ms end-to-end. Duplicate files are not independent trials. A wrong intention can have .94 probability; the sample cannot establish deployment accuracy or a confidence threshold. Relevant sources: [TypeSafe API](https://docs.typesafe.ai/api/system-one), [JevModel wire format](https://jevmodel.org/docs/), [TypeSafe patterns](https://docs.typesafe.ai/patterns). Use the documented HTTP contract without introducing a new SDK dependency or copying implementation. No real network call in B1.
+
+`world.typed-decision.v1.evaluate(request,signal?)` is separate from the existing agent action generator. Input contains shared JSON state and 1–8 named questions: choice (2–20 opaque ID/description options), boolean (optional true/false descriptions), score (2–10 unique ordered levels). Bounded instructions, criteria, JSON nodes/depth and request character budget are portable subset constraints, not token counts. Output returns actual model, exactly one typed answer per question, selected choice and distribution, confidence as separate values, boolean P(true), score on zero-based scale (fractional allowed), optional score distribution, optional usage for model-neutral providers. No confidence cutoff in SDK. Invalid shapes, out-of-range numbers, unknown/missing answer names, unknown selected options or incomplete distributions reject. Distribution sum allows 0.05 rounding difference, not silently normalized. Consumers still validate intent, permissions, available choices and world state.
+
+## Provider
+
+`jevTypedDecision({supplier,apiKey,transport?})`: trusted composition binds key outside JSON config; profile contains `supplier` (`typesafe` or `jevmodel`), `model`, optional `timeoutMs` (default 10000, 1–50000). Only corresponding fixed HTTPS endpoint, no redirects, no auto discovery/retries; exact version string rejected if different resolved model, alias allowed explicitly. Boolean maps to wire `noul`; response usage is required for the Jev adapter, normalized camelCase. Bounded UTF-8 response, safe codes only, deadline and caller abort/shutdown fence even if transport ignores cancellation. No domain registry, commands, state, execution capability, receipt, DB or global router. Provider cannot guarantee remote cost cancellation. `mockTypedDecision` uses explicitly supplied test fixtures and the same validators; never silently selected on live failure.
+
+Alternatives: directly embed Jev calls in each consumer (reject coupling), reuse generative `world.decision.v1` (reject different action vs evaluation semantics), replace existing LLM/CIF (defer pending evidence). Add compatible service only; omit from all existing profiles. Exact composition pin means an opt-in provider change requires independent new save until a migration policy exists. No credentials in persisted config or reports. Laya and LLM implementations can later use this port, but are not implemented.
+
+## Verification and next package
+
+Offline transport tests verify documented wire translation, both suppliers, full named batch, valid response/usage and actual Cordis replacement, compatible version, omission and required-dependency checks. Reject malformed input/output, wrong pin, HTTP quota/auth/rate/overload, transport failure, oversize response, timeout/cancel/dispose and stale results, with no world event. Existing 90 tests remain. No external API or upstream model accuracy/latency claim. B2 will implement player action interpretation and player-authorized confirmation as a separate policy owner (including stale confirmation and explicit commands); B3 timed action settlement. Cognition/Flag/NPC consumers deferred.
+
+Local verification 2026-12-07: `npm.cmd test` 95/95, 0 failures/skips (five new test groups), including frozen architecture SHA and previous regression. Real adapter network verification deferred.

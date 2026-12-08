@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "decision": "R1 freeze; ADR-001 and ADR-010 approved 2026-12-06: additive prepared/group settlement; changes require approved ADR",
+  "files": {
+    "src/kernel/kernel.ts": "aa0f7d1af44f93a44c0c0d21fba71e4c30d0b5c1a50e53393908a6ef2ecac341",
+    "src/host/boot.ts": "e677b5c38963567b2bdde8a88f1cd35afca88506322daa5307f8589f317ed194",
+    "src/sdk/index.ts": "665cb2a6ef1e7398e4dedd395a74020f7b870e859116a276075d99feb169863d",
+    "src/sdk/services/location.ts": "051bd28c0982b998b5b4751bcd7fcf041457938be619570e86aecc6e1db7505f",
+    "src/sdk/services/dialogue.ts": "617dc9b74d91b6ccdf5fabb553878ba70396544836dd32918b863c866aeaea22",
+    "src/sdk/services/prepared.ts": "074980257608b68d3e9a76ed179523d3ff9a975a1fe4f4729f6c72f5f22ec5d0",
+    "src/sdk/services/atomic-group.ts": "163f22391634a91a668d6f8a32bc1822f26e6acd7ca600cdcccb897295d9cc41"
+  }
+}

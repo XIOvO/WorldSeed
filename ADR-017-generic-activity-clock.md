@@ -1,0 +1,17 @@
+# ADR-017 — Generic activity duration settlement
+
+Status: 2026-12-07, new cold composition; user approved removing domain-specific clock assumptions. Reuses the existing clock owner, calendar reducers and Kernel prepared/group transaction. No change to locked Kernel/Host/SDK or legacy profiles.
+
+## Generic control contract
+
+`world.activity-clock.v1` exposes the same logical seconds/date plus an optional activity `{id,label,endSecond,completionService}`. `completionService=null` means standalone clock activity; a declared `world.activity-completion.<domain>.v1` means a domain must participate in completion. IDs are opaque and labels are presentation text. Clock v4 has no speech-estimator dependency, no domain-name or ID-prefix rules on its active path. Old v2/v3 implementations retain their behavior and exact save pins; `world.clock.v1` / `world.day-clock.v1` read views retain their shapes.
+
+The caller supplies bounded integer requested seconds, minimum non-truncatable seconds, expected current second/activity ID, and optional activity start descriptor (duration and completion binding). `clock.settle-duration` is prepared-only, candidate must be null. Clock independently validates the proposal, clamps to the active end boundary, rejects insufficient minimum duration, emits existing chronological day/advance/activity events and never applies leftover time automatically. It can start an activity after the calculated elapsed time if no activity is already active. Ordinary `clock.advance` and `clock.start-activity` work for standalone activities but cannot independently advance a domain-controlled activity. No wall-clock time or inference latency is counted.
+
+`planActivityDuration` is trusted application glue, not a state owner: resolves the explicit completion service using the existing host, checks its declared namespace, and appends that domain's synchronous completion command after the clock command if the boundary is reached. Domain owner independently validates deadline, activity identity and its pending state. Multiple participating namespaces commit through the existing atomic group; failure rolls all back. Missing/invalid completion service stops planning before any write. This is an application boundary for trusted in-process plugins; raw Host prepared/group APIs are not exposed to model/UI and cannot be treated as a hostile-code sandbox. No generic scheduler or multi-activity concurrency added.
+
+Navigation v3 supplies `world.travel-activity.v1` start descriptors and the independently declared completion service. The existing timed player adapter consumes duration produced by the speech estimator, preserves the max-of-overlapping-wait-and-dialogue rule and rejects speech beyond midnight or activity boundary, then submits numeric durations to the generic clock planner. The generic clock no longer interprets utterances or invents travel completion. A new unrelated activity provider can complete during ordinary dialogue/wait without changing that adapter or clock. `activityClockWorld(base)` explicitly selects clock v4 and navigation v3 and keeps all other plugin IDs/config unchanged. No old save migration.
+
+## Scope
+
+Single current player activity boundary as before; autonomous NPC schedules, multiple concurrent activities and declarative player-intent registration are later work. The time proposal is trusted domain input, not independently measured real-world elapsed speech. Existing event-time replay, L0 and L1/L2/L3 day closure remain unchanged.

@@ -1,0 +1,16 @@
+node_modules/
+*.sqlite
+*.sqlite-*
+data/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.npmrc
+*.log
+*.pem
+*.key
+*.pfx
+*.p12
+*.zip
