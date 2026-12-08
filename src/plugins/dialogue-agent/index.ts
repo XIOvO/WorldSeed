@@ -7,12 +7,13 @@ import { SCENE_V1, type SceneV1, type ActionCapability } from "../../sdk/service
 import { TRAVEL_V1, type TravelV1 } from "../../sdk/services/timed-action.ts";
 import { DIALOGUE_TRANSCRIPT_V1,TRANSCRIPT_CONTEXT_V1,type DialogueTranscriptV1,type DialogueUtterance,type NonspokenInvitation } from "../../sdk/services/dialogue-transcript.ts";
 import type { ContextSourceV1 } from "../../sdk/services/context.ts";
+import { PLAYER_DIALOGUE_VIEW_V1, type PlayerDialogueViewV1 } from "../../sdk/services/player-dialogue-view.ts";
 
 export const SPEECH_CAPABILITY = "world.capability.speech.v1";
 
 /** Cold replacement of the dialogue owner; new profile/save, not an overlay writer. */
 function makeDialogue(timed:boolean,group=false):PluginModule { return {
-  id: "dialogue-agent", version: group?"3.0.0":timed?"2.0.0":"1.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, LOCATION_V1,...(timed?[TRAVEL_V1]:[])], provides: [DIALOGUE_V1, SCENE_V1, SPEECH_CAPABILITY,...(group?[DIALOGUE_TRANSCRIPT_V1,TRANSCRIPT_CONTEXT_V1]:[])],
+  id: "dialogue-agent", version: group?"3.0.0":timed?"2.0.0":"1.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, LOCATION_V1,...(timed?[TRAVEL_V1]:[])], provides: [DIALOGUE_V1, SCENE_V1, SPEECH_CAPABILITY,...(group?[DIALOGUE_TRANSCRIPT_V1,TRANSCRIPT_CONTEXT_V1,PLAYER_DIALOGUE_VIEW_V1]:[])],
   apply(ctx, config) {
     const location = ctx.get(LOCATION_V1) as LocationV1;
     const characters = object(object(config).characters);
@@ -77,6 +78,14 @@ function makeDialogue(timed:boolean,group=false):PluginModule { return {
     }
     const turns = () => (object(domain.read()).turns as Json[]).map(object);
     const publicTurn = (turn: Record<string, Json>) => ({ character: string(turn.character), player: string(turn.player), reply: string(turn.reply) });
+    if (group) ctx.provide(PLAYER_DIALOGUE_VIEW_V1, {
+      recent() {
+        const here = location.current();
+        // Only the owner-certified talk.spoke exchanges contain a player
+        // utterance. Raw NPC transcript entries do not enter this projection.
+        return turns().filter(turn => turn.location === here).slice(-4).map(publicTurn);
+      },
+    } satisfies PlayerDialogueViewV1);
     const dialogue: DialogueV1 = { available, history: () => turns().map(publicTurn) };
     const scene: SceneV1 = { observe(actor, text) {
       const visible = available();

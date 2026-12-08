@@ -4,11 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { openPlayerWorld } from "../src/adapters/player-world.ts";
+import { createDeclaredActionSession } from "../src/adapters/declared-player-action.ts";
+import { boot } from "../src/host/boot.ts";
 import { mockTypedDecision } from "../src/plugins/typed-decision-mock/index.ts";
 import { CAMPUS_INBOX, ENCOUNTER } from "../src/plugins/campus-opportunities/index.ts";
 import { DOMAIN_REGISTRY, domainRegistry, object, type Json, type WorldProfile } from "../src/sdk/index.ts";
 import { EVIDENCE_V2, type EventEvidenceV2 } from "../src/sdk/services/evidence-events.ts";
 import { GM_V1, type GmV1, type OpportunityProviderV1 } from "../src/sdk/services/gm.ts";
+import { GM_QUEUE_V1, type GmQueueV1 } from "../src/sdk/services/gm-queue.ts";
 import { PREPARED_REGISTRY, type PreparedRegistry } from "../src/sdk/services/prepared.ts";
 import { DECISION_V1, type ActionChoice, type DecisionV1 } from "../src/sdk/services/turn.ts";
 import { evidenceCampus } from "../src/worlds/evidence-campus.ts";
@@ -183,4 +186,84 @@ test("GM provider replacement: rejected domain transaction leaves schedule recov
     assert.equal((await game.catchUp()).gm?.completed, 1);
     assert.equal(ofType(game, "rain.noticed")[0].commandId, ofType(game, "gm.finished")[0].commandId);
   } finally { await game.close(); }
+});
+
+test("GM ingests every same-source opportunity, keeps background independent, and resumes the foreground budget on reopen", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "gm-multi-")), path = join(dir, "save.sqlite");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const outcome of ["decline", "fail"] as const) {
+    const base = profile();
+    const world: WorldProfile = { ...base, plugins: base.plugins.map(p => p.module.id !== "campus-encounter" ? p : {
+      config: null, module: {
+        id: "multi-encounter-fixture", version: "1", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY], provides: [ENCOUNTER], apply(ctx) {
+          const domain = domainRegistry(ctx).register({ namespace: "multi", initial: null, commands: {}, reducers: { "multi.done": (_s, p) => p } });
+          ctx.effect(() => domain.dispose);
+          const prepared = ctx.get(PREPARED_REGISTRY) as PreparedRegistry;
+          ctx.effect(() => prepared.register("multi.resolve", (_s, p) => [{ type: "multi.done", payload: p }]));
+          ctx.provide(ENCOUNTER, {
+            command: "multi.resolve", eventTypes: ["move.arrived"],
+            collect() { return [
+              { id: "first", opens: 0, expires: 86400, priority: 30, scope: "foreground", payload: "first" },
+              { id: "second", opens: 0, expires: 86400, priority: 20, scope: "foreground", payload: "second" },
+              { id: "background", opens: 0, expires: 86400, priority: 10, scope: "background", payload: "background" },
+            ]; },
+            async decide(op) {
+              if (op.id !== "first") return { kind: "complete", candidate: null };
+              if (outcome === "fail") throw Error("fixture_failure");
+              return { kind: "decline" };
+            },
+          } satisfies OpportunityProviderV1);
+        },
+      },
+    }) };
+    const save = `${path}-${outcome}`;
+    const game = await openPlayerWorld(world, save);
+    try {
+      const turn = await move(game, "图书馆");
+      assert.equal(turn.maintenance.gm?.failure, outcome === "fail");
+      assert.equal(turn.maintenance.gm?.declined, Number(outcome === "decline"));
+      assert.equal(turn.maintenance.gm?.pending, true);
+      assert.deepEqual(ofType(game, "multi.done").map(e => e.payload), ["background"]);
+    } finally { await game.close(); }
+    const reopened = await openPlayerWorld(world, save);
+    try {
+      assert.deepEqual(ofType(reopened, "multi.done").map(e => e.payload), ["background", "second"]);
+      assert.notEqual(ofType(reopened, "multi.done")[0].commandId, ofType(reopened, "multi.done")[1].commandId);
+      const queue = reopened.host.service<GmQueueV1>(GM_QUEUE_V1)!.queued();
+      assert.deepEqual(queue.map(op => [op.id, op.attempts]), outcome === "fail" ? [["first", 1]] : []);
+      assert.equal((await reopened.catchUp()).gm?.completed, 0);
+      assert.equal(ofType(reopened, "multi.done").length, 2);
+    } finally { await reopened.close(); }
+  }
+});
+
+test("GM resumes a V0.1 single-pending save without collecting the source again", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gm-legacy-")), path = join(dir, "save.sqlite");
+  const world = profile();
+  const old: WorldProfile = { ...world, plugins: world.plugins.map(p => p.module.id !== "gm" ? p : { ...p, module: {
+    id: p.module.id, version: p.module.version, inject: [DOMAIN_REGISTRY], provides: [], apply(ctx) {
+      const domain = domainRegistry(ctx).register({ namespace: "gm", initial: { cursor: 0, pending: null, resolved: {} }, commands: {
+        "gm.schedule": (_s, payload) => [{ type: "gm.scheduled", payload }],
+      }, reducers: { "gm.scheduled": (s, payload) => ({ ...object(s), pending: payload }) } });
+      ctx.effect(() => domain.dispose);
+    },
+  } }) };
+  try {
+    const host = await boot(old, path), session = createDeclaredActionSession(host);
+    try {
+      await session.explicit({ id: "navigation.move", args: { destination: "图书馆" } });
+      const arrival = await session.explicit({ id: "time.continue", args: {} });
+      const source = arrival.receipt.events.find(e => e.type === "move.arrived")!.sequence;
+      host.execute({ id: `gm:schedule:${source}`, type: "gm.schedule", payload: {
+        id: "arrival:0", provider: ENCOUNTER, source, opens: 28800, expires: 36000, priority: 10, scope: "foreground", payload: null,
+      } });
+    } finally { session.close(); await host.close(); }
+    const game = await openPlayerWorld(world, path);
+    try {
+      assert.equal(game.startup.gm?.completed, 1);
+      assert.equal(ofType(game, "gm.ingested").length, 0);
+      assert.equal(ofType(game, "encounter.met").length, 1);
+      assert.equal((await game.catchUp()).gm?.completed, 0);
+    } finally { await game.close(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

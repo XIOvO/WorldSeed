@@ -11,6 +11,8 @@ import { consolidateDailyMemory } from "./daily-memory.ts";
 import { createDeclaredActionSession } from "./declared-player-action.ts";
 import { catchUpEvidence, type EvidenceSync } from "./evidence.ts";
 import { runGm } from "./gm.ts";
+import { runSchedule } from "./schedule.ts";
+import { WORLD_SCHEDULE_V1, type WorldScheduleV1 } from "../sdk/services/schedule.ts";
 
 const dayPassLimit = 4;
 type Session = ReturnType<typeof createDeclaredActionSession>;
@@ -23,6 +25,7 @@ export async function openPlayerWorld(profile: WorldProfile, path = ":memory:") 
     const clock = host.service<DayClockV1>(DAY_CLOCK_V1);
     const memory = host.service<EventDailyMemory>(DAILY_MEMORY_V3);
     const cognition = host.service<EventCognitionCheck>(COGNITION_CHECK_V4);
+    const deadlines = host.service<WorldScheduleV1>(WORLD_SCHEDULE_V1);
     if ((memory && (!clock || !host.service(DAILY_GENERATOR_V3))) || (cognition && !memory)) {
       throw Error("player_world_memory_dependencies_missing");
     }
@@ -48,7 +51,8 @@ export async function openPlayerWorld(profile: WorldProfile, path = ":memory:") 
 
     async function maintain() {
       const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(60_000)]);
-      const gm = await runGm(host, signal);
+      const schedule = runSchedule(host, signal);
+      const gm = schedule?.pending ? null : await runGm(host, signal);
       let evidence: EvidenceSync | null = null;
       const daily: Awaited<ReturnType<typeof consolidateDailyMemory>> = { processed: 0, recorded: 0, failures: [] };
       const review: Awaited<ReturnType<typeof reviewCognition>> = { processed: 0, revised: 0, failures: [] };
@@ -81,14 +85,15 @@ export async function openPlayerWorld(profile: WorldProfile, path = ":memory:") 
           }
           if (!progress || errors.length || evidence?.failure || daily.failures.length || review.failures.length) break;
         }
-        pending = signal.aborted || gm?.pending === true || evidence === null || evidence.remaining > 0 || memoryDue(day) || cognitionDue(day);
+        pending = signal.aborted || schedule?.pending === true || gm?.pending === true || evidence === null || evidence.remaining > 0 || memoryDue(day) || cognitionDue(day);
       } catch { errors.push("status"); }
-      return { evidence, memory: daily, cognition: review, pending, errors, ...(gm ? { gm } : {}) };
+      return { evidence, memory: daily, cognition: review, pending, errors, ...(gm ? { gm } : {}), ...(schedule ? { schedule } : {}) };
     }
 
     // The action receipt stays authoritative even if a later model or projection fails.
     function commit(run: () => Promise<Settlement>) {
       return exclusive(async () => {
+        if (deadlines?.nextDue()) throw Error("schedule_pending");
         const settled = await run();
         return { ...settled, maintenance: await maintain() };
       });

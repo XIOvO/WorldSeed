@@ -14,7 +14,8 @@ import {
   type EventCognitionCheck, type EventCognitionReview, type EventDailyGenerator, type EventDailyMemory,
 } from "../src/sdk/services/event-consumers.ts";
 import { DECISION_V1, type DecisionV1 } from "../src/sdk/services/turn.ts";
-import { type WorldProfile } from "../src/sdk/index.ts";
+import { DOMAIN_REGISTRY, domainRegistry, type PluginModule, type WorldProfile } from "../src/sdk/index.ts";
+import { DIALOGUE_V1, type DialogueV1 } from "../src/sdk/services/dialogue.ts";
 import { activityClockWorld } from "../src/worlds/activity-clock-campus.ts";
 import { agentCampus } from "../src/worlds/agent-campus.ts";
 import { declaredActionWorld } from "../src/worlds/declared-action-campus.ts";
@@ -182,5 +183,42 @@ test("player world: declared actions can run with all memory and evidence plugin
     assert.equal(result.maintenance.evidence?.processed, 0);
     assert.equal(result.maintenance.memory.processed, 0);
     assert.equal(game.host.service<ActivityClockV1>(ACTIVITY_CLOCK_V1)!.view().day, 2);
+  } finally { await game.close(); }
+});
+
+test("player action model sees player-witnessed dialogue and excludes an NPC-only exchange from History", async () => {
+  const secret = "后台私聊唯一标记", witnessed = "你刚才看到操场了吗";
+  const owner: PluginModule = {
+    id: "npc-private-fixture", version: "1", inject: [DOMAIN_REGISTRY, DIALOGUE_V1], provides: [], apply(ctx) {
+      const domain = domainRegistry(ctx).register({ namespace: "npc-private", initial: null, commands: {
+        "npc-private.exchange": (_s, payload) => [{ type: "npc-private.spoke", payload }],
+      }, reducers: { "npc-private.spoke": (_s, payload) => payload } });
+      ctx.effect(() => domain.dispose);
+      const dialogue = ctx.get(DIALOGUE_V1) as DialogueV1;
+      const history = dialogue.history;
+      // Model a future broad diagnostic view with background exchanges mixed in.
+      dialogue.history = () => [...history(), { character: "班长", player: "同桌", reply: secret }];
+    },
+  };
+  let observed = "";
+  const typed = mockTypedDecision(req => {
+    observed = JSON.stringify(req.state);
+    const action = req.questions.action;
+    assert.equal(action.type, "choice");
+    const choice = Object.keys(action.criteria).find(key => action.criteria[key].startsWith("Wait for an explicitly"))!;
+    const probabilities = Object.fromEntries(Object.keys(action.criteria).map(key => [key, Number(key === choice)]));
+    return { model: "fixture", answers: { action: { type: "choice", choice, confidence: 1, probabilities }, speech: { type: "boolean", probability: 0 } } };
+  });
+  const base = profile();
+  const plugins = base.plugins.map(p => p.module.id === "typed-decision-mock" ? { ...p, module: typed } : p);
+  const game = await openPlayerWorld({ ...base, plugins: [...plugins, { module: owner, config: null }] });
+  try {
+    await game.speak(witnessed, [actor]);
+    game.host.execute({ id: "npc-private-fixture", type: "npc-private.exchange", payload: { text: secret, audience: ["班长", actor] } });
+    const preview = await game.interpret("等60秒");
+    assert.equal(preview.kind, "confirmation");
+    assert.ok(game.host.history().some(e => e.type === "npc-private.spoke"));
+    assert.ok(observed.includes(witnessed));
+    assert.ok(!observed.includes(secret));
   } finally { await game.close(); }
 });

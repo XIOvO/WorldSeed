@@ -80,9 +80,13 @@ B3 补充：`groupSettledWorld(base,durations)` + `speakGroup(actors,text)` 支�
 
 启动和每次行动成功提交后均补投 L0，随后处理证据已到齐的闭合日。`startup` 和行动的 `maintenance` 返回处理进度、失败与 `pending` 状态。显式调用 `catchUp()` 可继续处理积压。每次处理最多补投 128 条事件，并为每个角色推进最多 4 个闭合日。每个会话一次接收一项操作。`host` 供可信应用侧诊断，玩家客户端应通过上述入口发起行动。[应用入口](src/adapters/player-world.ts) · [联合验收](tests/player-world.test.ts)
 
-GM V0.1 通过 `withGm(profile, providers)` 显式装配机会服务，`gmCampus` 提供原创校园的偶遇、后台委托和私人消息样例。`openPlayerWorld` 在普通维护前调用调度适配器。每条来源事件至多安排一个有效机会，每批最多处理 24 条来源事件。Provider 声明关心的事件、有效时间与自己的提交命令。角色可拒绝联系。跨过有效窗口的可选机会按已提交时间过期。读档或 `catchUp()` 可以补跑失败任务，成功事件和调度完成在同一事务提交。实际发生的领域事件才进入 L0，受众由领域提供。
+GM 通过 `withGm(profile, providers)` 显式装配机会服务，`gmCampus` 提供原创校园的偶遇、后台委托和私人消息样例。`openPlayerWorld` 在普通维护前调用调度适配器。同一来源事件的有效机会会一起保存到队列，每批最多处理 24 条来源事件，并分别尝试 1 个前台、4 个后台机会。Provider 声明关心的事件、有效时间与自己的提交命令。角色可拒绝联系。跨过有效窗口的可选机会按已提交时间过期。读档或 `catchUp()` 可以补跑失败任务，成功事件和调度完成在同一事务提交。实际发生的领域事件才进入 L0，受众由领域提供。玩家行动解释由对白 owner 提供当前场景的玩家可见投影。[ADR-019](ADR-019-gm-queue-player-dialogue-view.md)
 
 运行 `node src/gm-demo.ts` 可查看原创校园的一日离线演示。加上 `--decline` 可验证角色不发消息的分支。演示从开发者视角展示三类事实，使用固定的离线角色决策。[GM 契约](src/sdk/services/gm.ts) · [联合验收](tests/gm.test.ts)
+
+`scheduledCampus(profile)` 为已经启用活动时钟与声明式行动的原创校园组合接入独立 NPC 路线和固定通知。玩家可以在教室等待，班长会独立出发前往图书馆，读书会按配置开放。固定日程记录在已提交的世界历史中，`at` 表示节点的预定逻辑时间。[日程验证](tests/schedule.test.ts) · [ADR-020](ADR-020-campus-schedule.md)
+
+`previewAdditiveSaveUpgrade(path, source, target)` 提供关服后可选插件加装的只读预检。它核对原存档清单并验证目标组合能否装配。实际迁移写入见待批准的 [ADR-021](ADR-021-additive-offline-save-upgrade.md)。
 
 2026-12-06 R3.4.2：新增独立 `memoryCampus(decision,generator)`，`piMemoryGenerator(binding)` 使用同一 Pi JSON 调用及有限重试。可信应用 `openMemoryWorld` / `runMemoryTurn` 批量整理，`consolidateMemory(host,true)` 显式结束短窗口；角色候选经原始证据/引文校验与 prepared 提交，失败原事实不丢。48/48 本地测试通过，未接真实 API、自动场景生命周期或检索。
 

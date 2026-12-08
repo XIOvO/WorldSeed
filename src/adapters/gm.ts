@@ -1,30 +1,34 @@
+import { createHash } from "node:crypto";
 import type { Command, Receipt } from "../sdk/index.ts";
 import type { AtomicGroupPort } from "../sdk/services/atomic-group.ts";
 import { EVENT_TIME_V1, type EventTimeV1 } from "../sdk/services/evidence-events.ts";
-import { GM_V1, type GmV1, type ScheduledOpportunity } from "../sdk/services/gm.ts";
+import type { ScheduledOpportunity } from "../sdk/services/gm.ts";
+import { GM_QUEUE_V1, type GmQueueV1 } from "../sdk/services/gm-queue.ts";
 import type { EvidenceHost } from "./evidence.ts";
 
 interface GmHost extends EvidenceHost, AtomicGroupPort { execute(command: Command): Receipt }
 const effectPrefix = "gm:effect:";
 const sourceLimit = 24;
+const dispatchBudget = { foreground: 1, background: 4 };
+const identity = (op: ScheduledOpportunity) => ({ source: op.source, provider: op.provider, id: op.id });
+const jobId = (op: ScheduledOpportunity) => createHash("sha256").update(JSON.stringify(identity(op))).digest("hex");
 
 export async function runGm(host: GmHost, signal: AbortSignal) {
   if (signal.aborted) return null;
-  const gm = host.service<GmV1>(GM_V1);
+  const gm = host.service<GmQueueV1>(GM_QUEUE_V1);
   if (!gm) return null;
   const result = { completed: 0, declined: 0, expired: 0, pending: false, failure: false };
   const relevant = (event: ReturnType<GmHost["history"]>[number]) => gm.handles(event.type) && !event.commandId.startsWith(effectPrefix);
 
   function finish(op: ScheduledOpportunity, outcome: "completed" | "declined" | "expired"): Command {
-    return { id: `gm:finish:${op.source}`, type: "gm.finish", payload: { id: op.id, source: op.source, outcome } };
+    return { id: `gm:finish:${jobId(op)}`, type: "gm.finish", payload: { ...identity(op), outcome } };
   }
 
-  async function dispatch(op: ScheduledOpportunity, now: number) {
+  async function dispatch(op: ScheduledOpportunity) {
     signal.throwIfAborted();
-    if (now >= op.expires) { host.execute(finish(op, "expired")); result.expired++; return; }
     const provider = gm!.provider(op.provider);
     const done = finish(op, "completed");
-    const request = host.prepareGroup({ id: `${effectPrefix}${op.source}`, steps: [
+    const request = host.prepareGroup({ id: `${effectPrefix}${jobId(op)}`, steps: [
       { type: provider.command, mode: "prepared", payload: op.payload },
       { type: done.type, mode: "sync", payload: done.payload },
     ] }, signal);
@@ -46,24 +50,43 @@ export async function runGm(host: GmHost, signal: AbortSignal) {
   try {
     const history = host.history(), cursor = gm.cursor();
     const remaining = history.map((event, index) => ({ event, index })).filter(({ event }) => event.sequence > cursor && relevant(event));
-    if (!remaining.length && !gm.pending()) return result;
+    if (!remaining.length && !gm.queued().length) return result;
     const eventTime = host.service<EventTimeV1>(EVENT_TIME_V1);
     if (!eventTime) throw Error("gm_event_time_missing");
     const timeline = eventTime.timeline(history);
     const now = timeline.get(history.at(-1)!.sequence)!.second;
-    const pending = gm.pending();
-    if (pending) await dispatch(pending, now);
-    for (const { event, index } of remaining.filter(({ event }) => event.sequence > gm.cursor()).slice(0, sourceLimit)) {
+    for (const { event, index } of remaining.slice(0, sourceLimit)) {
+      try {
+        signal.throwIfAborted();
+        const from = index === 0 ? gm.initialSecond : timeline.get(history[index - 1].sequence)!.second;
+        const to = timeline.get(event.sequence)!.second;
+        const candidates = gm.candidates({ event, from, to, now });
+        host.execute({ id: `gm:ingest:${event.sequence}`, type: "gm.ingest", payload: { source: event.sequence, candidates: candidates.map(op => ({ ...op })) } });
+      } catch {
+        result.failure = true;
+        break; // Keep the source cursor here so a transient collector failure is retryable.
+      }
+    }
+    const jobs = [...gm.queued()].sort((a, b) => a.attempts - b.attempts || b.priority - a.priority || a.expires - b.expires || a.source - b.source);
+    const budget = { ...dispatchBudget };
+    for (const op of jobs) {
       signal.throwIfAborted();
-      const from = index === 0 ? gm.initialSecond : timeline.get(history[index - 1].sequence)!.second;
-      const to = timeline.get(event.sequence)!.second;
-      const next = gm.select({ event, from, to, now });
-      if (!next) { host.execute({ id: `gm:skip:${event.sequence}`, type: "gm.skip", payload: { source: event.sequence } }); continue; }
-      host.execute({ id: `gm:schedule:${event.sequence}`, type: "gm.schedule", payload: { ...next } });
-      await dispatch(next, now);
+      if (now >= op.expires) {
+        if (result.expired >= sourceLimit) continue;
+        host.execute(finish(op, "expired"));
+        result.expired++;
+      } else if (now >= op.opens && budget[op.scope] > 0) {
+        budget[op.scope]--;
+        try { await dispatch(op); }
+        catch {
+          signal.throwIfAborted();
+          host.execute({ id: `gm:defer:${jobId(op)}:${op.attempts}`, type: "gm.defer", payload: identity(op) });
+          result.failure = true;
+        }
+      }
     }
     const processedThrough = gm.cursor();
-    result.pending = remaining.some(({ event }) => event.sequence > processedThrough);
+    result.pending = gm.queued().length > 0 || remaining.some(({ event }) => event.sequence > processedThrough);
   } catch {
     result.pending = true;
     result.failure = true;
