@@ -8,6 +8,7 @@ import { PENDING_MEMORY_V1, type PendingMemoryV1 } from "../../sdk/services/reca
 import {EVIDENCE_V2,type EventEvidenceV2,type EventEvidenceRecord} from "../../sdk/services/evidence-events.ts";
 import {DAILY_MEMORY_V3,PENDING_MEMORY_V2,type EventDailyMemory,type EventPendingMemory} from "../../sdk/services/event-consumers.ts";
 import type {EvidenceRecord} from "../../sdk/services/evidence.ts";
+import { EVIDENCE_OCCURRENCE_V1, type EvidenceOccurrenceV1 } from "../../sdk/services/evidence-occurrence.ts";
 
 type Actor = { id: string; next: number; after: number; days: DailyMemory[] };
 type State = { actors: Actor[] };
@@ -15,15 +16,23 @@ const fail = (): never => { throw Error("daily_memory_invalid"); };
 const num = (v: unknown, min: number): number => typeof v === "number" && Number.isSafeInteger(v) && v >= min ? v : fail();
 const state = (v: Json) => object(v) as unknown as State;
 const actor = (s: State, id: unknown) => s.actors.find(a => a.id === id) ?? fail();
-export function dailyMemoryStore(cognitionSource: string, pending = false, events=false): PluginModule {
-  return { id: "daily-memory", version: events?"3.0.0":pending ? "2.1.0" : "2.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, events?EVIDENCE_V2:EVIDENCE_V1, DAY_CLOCK_V1, cognitionSource], provides: [events?DAILY_MEMORY_V3:DAILY_MEMORY_V2, ...(pending ? [events?PENDING_MEMORY_V2:PENDING_MEMORY_V1] : [])], apply(ctx, config) {
+export function dailyMemoryStore(cognitionSource: string, pending = false, events=false, useOccurrence = false): PluginModule {
+  if (useOccurrence && !events) throw Error("daily_occurrence_requires_events");
+  return { id: "daily-memory", version: useOccurrence ? "3.1.0" : events?"3.0.0":pending ? "2.1.0" : "2.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, events?EVIDENCE_V2:EVIDENCE_V1, DAY_CLOCK_V1, cognitionSource, ...(useOccurrence ? [EVIDENCE_OCCURRENCE_V1] : [])], provides: [events?DAILY_MEMORY_V3:DAILY_MEMORY_V2, ...(pending ? [events?PENDING_MEMORY_V2:PENDING_MEMORY_V1] : [])], apply(ctx, config) {
     const c = object(config);
     if (c.cognitionSource !== cognitionSource || !Array.isArray(c.actors) || !c.actors.length || c.actors.length > 128 || c.actors.some(a => typeof a !== "string" || !a.trim() || a.length > 160) || new Set(c.actors).size !== c.actors.length) fail();
     const ids = c.actors as string[], evidence = ctx.get(events?EVIDENCE_V2:EVIDENCE_V1) as EvidenceV1|EventEvidenceV2, clock = ctx.get(DAY_CLOCK_V1) as DayClockV1, cognition = ctx.get(cognitionSource) as ContextSourceV1;
+    const occurrence = useOccurrence ? ctx.get(EVIDENCE_OCCURRENCE_V1) as EvidenceOccurrenceV1 : undefined;
     const owned=(e:EvidenceRecord|EventEvidenceRecord,id:string)=>"audience" in e?e.audience.includes(id):e.recipientId===id;
     const select = (a: Actor, r: DayRange) => {
-      if (num(r.day, 1) !== a.next || r.day >= clock.day() || num(r.after, 0) !== a.after || num(r.through, r.after + 1) <= r.after || num(r.evidenceThrough, 0) >= r.through || evidence.cursor() < r.evidenceThrough) throw Error("daily_range_stale");
-      const records=[...evidence.read(a.id)].filter(e => e.sourceSequence > r.after && e.sourceSequence < r.through).sort((x, y) => x.sourceSequence - y.sourceSequence);
+      if (num(r.day, 1) !== a.next || r.day >= clock.day() || num(r.after, 0) !== a.after ||
+        num(r.through, r.after + 1) <= r.after || num(r.evidenceThrough, 0) > evidence.cursor() ||
+        (occurrence ? occurrence.pending() : r.evidenceThrough >= r.through)) throw Error("daily_range_stale");
+      const records = evidence.read(a.id).filter(e => occurrence
+        ? "time" in e && e.time?.day === r.day
+        : e.sourceSequence > r.after && e.sourceSequence < r.through
+      ).sort((x, y) => x.sourceSequence - y.sourceSequence);
+      if (occurrence && records.some(e => e.sourceSequence > r.evidenceThrough)) throw Error("daily_range_stale");
       if(records.some(e=>!owned(e,a.id)||("audience" in e&&e.time?.day!==r.day)))throw Error("daily_evidence_invalid");return records;
     };
     const domain = domainRegistry(ctx).register({ namespace: "daily-memory", initial: { actors: ids.map(id => ({ id, next: 1, after: 0, days: [] })) }, commands: {}, reducers: {
@@ -55,7 +64,9 @@ export function dailyMemoryStore(cognitionSource: string, pending = false, event
     if (pending) ctx.provide(events?PENDING_MEMORY_V2:PENDING_MEMORY_V1, { read(id:string) {
       const a = actor(state(domain.read()), id);
       const day = clock.day();
-      return { day: a.next === day ? day : null, evidence: evidence.read(id).filter(e => e.sourceSequence > a.after && owned(e,id)) };
+      return { day: a.next === day ? day : null, evidence: evidence.read(id).filter(e => owned(e,id) && (occurrence
+        ? "time" in e && e.time !== null && e.time.day >= a.next
+        : e.sourceSequence > a.after)) };
     } } as PendingMemoryV1|EventPendingMemory);
   } };
 }

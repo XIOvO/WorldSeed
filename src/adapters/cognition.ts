@@ -9,6 +9,7 @@ import { closedDays, endMemoryDay, openDailyMemoryWorld, runDailyMemoryTurn } fr
 import { COGNITION_CHECK_V2, COGNITION_REVIEW_V2, IDENTITY_AUDIT_V1, IDENTITY_COMMIT, parseIdentityAssessment, parseIdentityProposal, parseIdentityAudit, identityApproved, type CognitionCheckV2, type CognitionReviewV2, type IdentityAuditorV1, type IdentityBrief } from "../sdk/services/identity-check.ts";
 import { COGNITION_CHECK_V3, COGNITION_REVIEW_V3, IDENTITY_AUDIT_V2, IDENTITY_BATCH_COMMIT, parseIdentityBatch, parseJointAudit, jointApproved, type CognitionCheckV3, type CognitionReviewV3, type IdentityBatchAuditorV2 } from "../sdk/services/identity-batch.ts";
 import {EVIDENCE_V2,type EventEvidenceV2} from "../sdk/services/evidence-events.ts";
+import { EVIDENCE_OCCURRENCE_V1 } from "../sdk/services/evidence-occurrence.ts";
 import {COGNITION_CHECK_V4,COGNITION_REVIEW_V4,IDENTITY_AUDIT_V3,DAILY_MEMORY_V3,type EventCognitionCheck,type EventCognitionReview,type EventIdentityAuditor,type EventDailyMemory,type EventIdentityBrief} from "../sdk/services/event-consumers.ts";
 import type {IdentityAssessment,IdentityProposal} from "../sdk/services/identity-check.ts";
 
@@ -89,11 +90,15 @@ async function reviewEventCognition(host:EvidenceHost,cognition:EventCognitionCh
   const result={processed:0,revised:0,failures:[] as {actorId:string;day:number;reason:string}[]};
   const memory=host.service<EventDailyMemory>(DAILY_MEMORY_V3),evidence=host.service<EventEvidenceV2>(EVIDENCE_V2),reviewer=host.service<EventCognitionReview>(COGNITION_REVIEW_V4),auditor=host.service<EventIdentityAuditor>(IDENTITY_AUDIT_V3);
   if(!memory||!evidence||!reviewer||!auditor)throw Error("cognition_dependencies_missing");
+  const usesOccurrence = Boolean(host.service(EVIDENCE_OCCURRENCE_V1));
   const ranges=closedDays(host,true),safe=new Set(["cognition_check_invalid","cognition_candidate_invalid","cognition_evidence_invalid","cognition_revision_forbidden","cognition_day_stale","cognition_capacity","prepared_stale","prepared_cancelled","prepared_expired","cognition_input_too_large","identity_candidate_invalid","identity_target_forbidden","identity_revision_forbidden","cognition_math_invalid"]);
   for(const actorId of cognition.actors()){
     if(signal?.aborted)break;const day=cognition.nextDay(actorId);if(!memory.actors().includes(actorId)||memory.nextDay(actorId)<=day)continue;
     try{const range=ranges[day-1];if(!range||evidence.cursor()<range.evidenceThrough)continue;
-      const saved=memory.read(actorId).find(d=>d.day===day),records=evidence.read(actorId).filter(e=>e.sourceSequence>range.after&&e.sourceSequence<range.through);
+      const saved = memory.read(actorId).find(d => d.day === day);
+      const records = evidence.read(actorId).filter(e => usesOccurrence
+        ? e.time?.day === day && e.sourceSequence <= range.evidenceThrough
+        : e.sourceSequence > range.after && e.sourceSequence < range.through);
       if(records.some(e=>!e.audience.includes(actorId)||e.time?.day!==day)||saved&&saved.actorId!==actorId)throw Error("cognition_evidence_invalid");
       const evidenceIds=records.map(e=>e.id),allowed=new Set(evidenceIds);if(saved?.entries.some(e=>e.evidenceIds.some(id=>!allowed.has(id))))throw Error("cognition_evidence_invalid");
       const request={actorId,day,evidenceIds},brief:EventIdentityBrief={...cognition.brief(request),memory:saved??{actorId,day,entries:[],summary:""}};

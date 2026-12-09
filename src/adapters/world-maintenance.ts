@@ -1,0 +1,110 @@
+import type { boot } from "../host/boot.ts";
+import type { WorldMaintenanceService, WorldMaintenanceServiceName } from "../sdk/services/world-maintenance.ts";
+import { DAY_CLOCK_V1, type DayClockV1 } from "../sdk/services/day-clock.ts";
+import {
+  COGNITION_CHECK_V4, DAILY_GENERATOR_V3, DAILY_MEMORY_V3,
+  type EventCognitionCheck, type EventDailyMemory,
+} from "../sdk/services/event-consumers.ts";
+import { reviewCognition } from "./cognition.ts";
+import { consolidateDailyMemory } from "./daily-memory.ts";
+import { catchUpEvidence, type EvidenceSync } from "./evidence.ts";
+import { runGm } from "./gm.ts";
+import { runSchedule } from "./schedule.ts";
+import { runStory } from "./story.ts";
+import { runStoryFlags } from "./story-flags.ts";
+import { WORLD_SCHEDULE_V1, type WorldScheduleV1 } from "../sdk/services/schedule.ts";
+
+const dayPassLimit = 4;
+
+type Host = Awaited<ReturnType<typeof boot>>;
+type MaintenanceService = { name: WorldMaintenanceServiceName; service: WorldMaintenanceService };
+
+function resolveMaintenanceServices(host: Host, names: readonly WorldMaintenanceServiceName[]): MaintenanceService[] {
+  if (new Set(names).size !== names.length) throw Error("world_maintenance_service_duplicate");
+  return names.map(name => {
+    if (!/^world\.maintenance\.[a-z][a-z0-9-]*\.v1$/.test(name)) throw Error("world_maintenance_service_invalid");
+    const service = host.service<WorldMaintenanceService>(name);
+    if (typeof service?.run !== "function") throw Error("world_maintenance_service_missing");
+    return { name, service };
+  });
+}
+
+async function runMaintenanceServices(services: readonly MaintenanceService[], signal: AbortSignal) {
+  const reports: { service: WorldMaintenanceServiceName; pending: boolean; failure: boolean }[] = [];
+  for (const { name, service } of services) {
+    if (signal.aborted) break;
+    try {
+      const result = await service.run(signal);
+      signal.throwIfAborted();
+      if (typeof result?.pending !== "boolean") throw Error("world_maintenance_result_invalid");
+      reports.push({ service: name, pending: result.pending, failure: false });
+    } catch {
+      reports.push({ service: name, pending: true, failure: true });
+    }
+  }
+  return reports;
+}
+
+export function createWorldMaintenance(host: Host, names: readonly WorldMaintenanceServiceName[] = []) {
+  const services = resolveMaintenanceServices(host, names);
+  const clock = host.service<DayClockV1>(DAY_CLOCK_V1);
+  const memory = host.service<EventDailyMemory>(DAILY_MEMORY_V3);
+  const cognition = host.service<EventCognitionCheck>(COGNITION_CHECK_V4);
+  const deadlines = host.service<WorldScheduleV1>(WORLD_SCHEDULE_V1);
+  if ((memory && (!clock || !host.service(DAILY_GENERATOR_V3))) || (cognition && !memory)) {
+    throw Error("player_world_memory_dependencies_missing");
+  }
+
+  const memoryDue = (day: number) => memory?.actors().some(actor => memory.nextDay(actor) < day) ?? false;
+  const cognitionDue = (day: number) => cognition?.actors().some(actor => cognition.nextDay(actor) < day) ?? false;
+
+  async function maintain(signal: AbortSignal) {
+    const schedule = runSchedule(host, signal);
+    const flags = schedule?.pending ? null : runStoryFlags(host, signal);
+    const story = schedule?.pending || flags?.pending ? null : runStory(host, signal);
+    const gm = schedule?.pending || flags?.pending || story?.pending ? null : await runGm(host, signal);
+    const extensions = schedule?.pending ? [] : await runMaintenanceServices(services, signal);
+    let evidence: EvidenceSync | null = null;
+    const daily: Awaited<ReturnType<typeof consolidateDailyMemory>> = { processed: 0, recorded: 0, failures: [] };
+    const review: Awaited<ReturnType<typeof reviewCognition>> = { processed: 0, revised: 0, failures: [] };
+    const errors: ("evidence" | "memory" | "cognition" | "status")[] = [];
+    try { evidence = catchUpEvidence(host); }
+    catch { errors.push("evidence"); }
+
+    let pending = true;
+    try {
+      const day = clock?.day() ?? 1;
+      for (let pass = 0; pass < dayPassLimit && !signal.aborted; pass++) {
+        let progress = 0;
+        if (memoryDue(day)) {
+          try {
+            const result = await consolidateDailyMemory(host, signal);
+            daily.processed += result.processed;
+            daily.recorded += result.recorded;
+            daily.failures.push(...result.failures);
+            progress += result.processed;
+          } catch { errors.push("memory"); }
+        }
+        if (!signal.aborted && cognitionDue(day)) {
+          try {
+            const result = await reviewCognition(host, signal);
+            review.processed += result.processed;
+            review.revised += result.revised;
+            review.failures.push(...result.failures);
+            progress += result.processed;
+          } catch { errors.push("cognition"); }
+        }
+        if (!progress || errors.length || evidence?.failure || daily.failures.length || review.failures.length) break;
+      }
+      pending = signal.aborted || schedule?.pending === true || flags?.pending === true || story?.pending === true || gm?.pending === true || extensions.some(step => step.pending) || evidence === null || evidence.remaining > 0 || memoryDue(day) || cognitionDue(day);
+    } catch { errors.push("status"); }
+    return { evidence, memory: daily, cognition: review, pending, errors, ...(gm ? { gm } : {}), ...(schedule ? { schedule } : {}), ...(flags ? { flags } : {}), ...(story ? { story } : {}), ...(extensions.length ? { extensions } : {}) };
+  }
+
+  return {
+    maintain,
+    beforeCommit() {
+      if (deadlines?.nextDue()) throw Error("schedule_pending");
+    },
+  };
+}

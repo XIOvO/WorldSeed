@@ -16,14 +16,38 @@ function duration(estimator:SpeechDurationV1,clock:ActivityClockV1,words:string[
 function field(name:string,description:string,values:readonly string[]){return {name,description,kind:"choice" as const,options:values.map(value=>({value,label:value}))};}
 
 /** Dialogue capability bridge, uses existing prepared owner and independently selected decision provider. */
-export const speechPlayerActions:PluginModule={id:"player-actions-dialogue",version:"1.0.0",inject:[DIALOGUE_V1,TURN_V1,ACTIVITY_CLOCK_V1,SPEECH_DURATION_V1,PLAYER_DIALOGUE_VIEW_V1],provides:[SPEECH_ACTIONS],apply(ctx){
+function createSpeechPlayerActions(useProvisionalDialogue: boolean): PluginModule {
+  return {id:"player-actions-dialogue",version:useProvisionalDialogue?"1.1.0":"1.0.0",inject:[DIALOGUE_V1,TURN_V1,ACTIVITY_CLOCK_V1,SPEECH_DURATION_V1,PLAYER_DIALOGUE_VIEW_V1],provides:[SPEECH_ACTIONS],apply(ctx){
   const dialogue=ctx.get(DIALOGUE_V1) as DialogueV1,turn=ctx.get(TURN_V1) as TurnV1,clock=ctx.get(ACTIVITY_CLOCK_V1) as ActivityClockV1,estimator=ctx.get(SPEECH_DURATION_V1) as SpeechDurationV1;
   const playerView=ctx.get(PLAYER_DIALOGUE_VIEW_V1) as PlayerDialogueViewV1;
   ctx.provide(SPEECH_ACTIONS,{namespaces:["talk"],describe:()=>dialogue.available().length?[{id:"dialogue.speak",description:"Speak to present characters",fields:[],speech:"handled",speechOnly:true}]:[],context:()=>({visibleCharacters:dialogue.available(),recentDialogue:playerView.recent().slice(-4).map(t=>({character:t.character,player:t.player.slice(0,400),reply:t.reply.slice(0,400)}))}),validate:a=>a.id==="dialogue.speak"&&dialogue.available().length>0,
-    async plan(i,signal){const words=i.speech,visible=dialogue.available(),actors=i.recipients.length?[...i.recipients]:visible.length===1?[visible[0]]:[];if(!words||!actors.length||actors.some(a=>!visible.includes(a)))throw Error("dialogue_recipient_required");const replies:string[]=[];for(const actor of actors){signal?.throwIfAborted();const o=turn.observe(actor,words);if(o.self.id!==actor)throw Error("observation_actor_mismatch");replies.push(validateChoice(await turn.decide(o,[SPEAK],signal),[SPEAK]).args.text);}
+    async plan(i,signal){
+      const words = i.speech;
+      const visible = dialogue.available();
+      const actors = i.recipients.length ? [...i.recipients] : visible.length === 1 ? [visible[0]] : [];
+      if (!words || !actors.length || actors.some(actor => !visible.includes(actor))) throw Error("dialogue_recipient_required");
+      const draft: { speaker: string; text: string }[] = [];
+      let scene: string | undefined;
+      for (const actor of actors) {
+        signal?.throwIfAborted();
+        const observation = turn.observe(actor, words);
+        if (observation.self.id !== actor) throw Error("observation_actor_mismatch");
+        if (useProvisionalDialogue) {
+          scene ??= observation.scene.location;
+          if (observation.scene.location !== scene) throw Error("dialogue_scene_changed");
+          observation.provisionalDialogue = draft.filter(line => observation.scene.visibleCharacterIds.includes(line.speaker));
+        }
+        const choice = validateChoice(await turn.decide(observation, [SPEAK], signal), [SPEAK]);
+        draft.push({ speaker: actor, text: choice.args.text });
+      }
+      const replies = draft.map(line => line.text);
       const before:ActionPlanStep[]=actors.length===1?[{step:{type:"talk.respond",mode:"prepared",payload:{actor:actors[0],text:words}},candidate:{text:replies[0]}}]:[{step:{type:"talk.exchange",mode:"prepared",payload:{actors,text:words}},candidate:{replies}}];const seconds=duration(estimator,clock,[words,...replies]);return {...empty(),before,seconds,minimumSeconds:seconds};
     }} satisfies PlayerCapabilityV1);
 }};
+}
+
+export const speechPlayerActions = createSpeechPlayerActions(false);
+export const continuousSpeechPlayerActions = createSpeechPlayerActions(true);
 
 /** Navigation declares its own dynamic choices and invitation-specific domain flow. */
 export const navigationPlayerActions:PluginModule={id:"player-actions-navigation",version:"1.0.0",inject:[LOCATION_V1,DIALOGUE_V1,TURN_V1,ACTIVITY_CLOCK_V1,TRAVEL_ACTIVITY_V1,SPEECH_DURATION_V1,DIALOGUE_TRANSCRIPT_V1],provides:[NAV_ACTIONS],apply(ctx){

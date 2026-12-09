@@ -88,6 +88,16 @@ GM 通过 `withGm(profile, providers)` 显式装配机会服务，`gmCampus` 提
 
 `previewAdditiveSaveUpgrade(path, source, target)` 提供关服后可选插件加装的只读预检。它核对原存档清单并验证目标组合能否装配。实际迁移写入见待批准的 [ADR-021](ADR-021-additive-offline-save-upgrade.md)。
 
+使用按事件整理记忆的组合时，可通过 `withScheduledEvidence(withWorldSchedule(profile, config))` 启用 NPC 行程的逻辑日期归档。用 `withContinuousGroupDialogue(profile)` 可启用群聊回合内观察，之后调用 `openPlayerWorld` 启动所选组合。Profile 也可通过 `maintenance` 显式列出可信 Cordis 维护服务。独立组合及顺序见 [ADR-022](ADR-022-player-world-cooperation.md)。
+
+通用开局试玩用 `npm.cmd start -- opening-campus` 或 `npm.cmd start -- opening-village`。按提示填写、预览并输入 `y` 确认，原存档用同一命令继续。世界作者通过 `withWorldOpening(profile, config)` 声明表单、起点及角色初始知情信息。声明式玩家会话通过 `game.opening` 提供表单、预览、确认和恢复。见 [ADR-023](ADR-023-world-opening.md)。
+
+剧情节点试玩用 `npm.cmd start -- story-campus` 从 08:00 开始，输入 `wait 10800` 跳到 11:00，再用 `story` 查看触发日期。用 `npm.cmd start -- story-campus-late` 从 10:00 开始，查看同一清单如何读取明确的开局前史。两个试玩各自保存进度。内容格式与接入边界见 [ADR-024](ADR-024-story-nodes-and-flags.md)。
+
+原创校园委托组合由 `commissionCampus(decision, interpreter)` 装配。用 `node --test tests/commission.test.ts` 复现剧情机会、角色请求、玩家次日发现和交付的完整流程。方案对照与领域边界见 [ADR-025](ADR-025-story-opportunity-and-commission.md)。
+
+需要类型化 Flag 和组合触发时，世界可选择 `withStoryFlags(profile, definitions, bindings)` 和 `withStoryRules(profile, nodes, rules)`。配置支持事件到 Flag 的映射、AND / OR / NOT、开局与命名时间锚点，以及所属领域提供的当前观测。接线和跨时段语义见 [ADR-026](ADR-026-typed-flags-and-story-conditions.md)。
+
 2026-12-06 R3.4.2：新增独立 `memoryCampus(decision,generator)`，`piMemoryGenerator(binding)` 使用同一 Pi JSON 调用及有限重试。可信应用 `openMemoryWorld` / `runMemoryTurn` 批量整理，`consolidateMemory(host,true)` 显式结束短窗口；角色候选经原始证据/引文校验与 prepared 提交，失败原事实不丢。48/48 本地测试通过，未接真实 API、自动场景生命周期或检索。
 
 参考：[DeepSeek Harness architecture](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.md)；实际本机采用 `@deepseek-ai/cordis` 4.0.1（MIT）、`@earendil-works/pi-ai` 0.84.1（MIT）及 Node.js 自带 SQLite。所有新代码仅使用可信内置插件；尚未实现第三方不可信代码隔离。

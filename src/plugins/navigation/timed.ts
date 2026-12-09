@@ -5,10 +5,16 @@ import { WORLD_CLOCK_V1, type WorldClockV1 } from "../../sdk/services/world-cloc
 import {ACTIVITY_CLOCK_V1,type ActivityClockV1,type ActivityCompletionV1} from "../../sdk/services/activity-clock.ts";
 import {TRAVEL_ACTIVITY_V1,type TravelActivityV1} from "../../sdk/services/travel-activity.ts";
 import { NPC_NAVIGATION_V1, type NpcNavigationV1, type NpcTrip } from "../../sdk/services/schedule.ts";
+import { OPENING_NAVIGATION_V1 } from "../../sdk/services/opening.ts";
+import { PREPARED_REGISTRY } from "../../sdk/services/prepared.ts";
+import { mountOpeningPlacement, openingPlacementEvent } from "./opening.ts";
 export const NAVIGATION_COMPLETION_V1="world.activity-completion.navigation.v1";
 
 /** Separate cold owner: no instantaneous move.go or duplicate location state. */
-function makeTimedNavigation(generic=false, independent=false):PluginModule{return {id:"navigation",version:independent?"4.0.0":generic?"3.0.0":"2.0.0",inject:[DOMAIN_REGISTRY,WORLD_CLOCK_V1,...(generic?[ACTIVITY_CLOCK_V1]:[])],provides:[LOCATION_V1,TRAVEL_V1,...(generic?[NAVIGATION_COMPLETION_V1,TRAVEL_ACTIVITY_V1]:[]),...(independent?[NPC_NAVIGATION_V1]:[])],apply(ctx,config){
+function makeTimedNavigation(generic=false, independent=false, opening=false):PluginModule{return {
+  id:"navigation",version: opening ? (independent ? "4.1.0" : "3.1.0") : independent?"4.0.0":generic?"3.0.0":"2.0.0",
+  inject:[DOMAIN_REGISTRY,WORLD_CLOCK_V1,...(generic?[ACTIVITY_CLOCK_V1]:[]), ...(opening?[PREPARED_REGISTRY]:[])],
+  provides:[LOCATION_V1,TRAVEL_V1,...(generic?[NAVIGATION_COMPLETION_V1,TRAVEL_ACTIVITY_V1]:[]),...(independent?[NPC_NAVIGATION_V1]:[]), ...(opening?[OPENING_NAVIGATION_V1]:[])],apply(ctx,config){
   const c=object(config),graph=object(c.locations),times=object(c.durations),initial=string(c.start),positions=object(c.positions);
   const clock=ctx.get(WORLD_CLOCK_V1) as WorldClockV1;
   const activityClock=generic?ctx.get(ACTIVITY_CLOCK_V1) as ActivityClockV1:undefined;
@@ -44,8 +50,9 @@ function makeTimedNavigation(generic=false, independent=false):PluginModule{retu
     if (saved.start !== start || saved.end !== end || saved.from !== from || saved.to !== to) throw Error("npc_trip_mismatch");
     return [{ type: "move.npc-arrived", payload: { ...payload, at: end } }];
   }
-  const domain=domainRegistry(ctx).register({namespace:"move",initial:{location:initial,positions,route:null,...(independent?{npcTrips:{}}:{})},commands:{
+  const domain=domainRegistry(ctx).register({namespace:"move",initial:{location:initial,positions,route:null,...(independent?{npcTrips:{}}:{}),...(opening?{openingPlaced:false}:{})},commands:{
     "move.depart":(s,p)=>{const x=object(p),to=string(x.destination),id=string(x.id),companion=x.companion;
+      if (object(s).openingPlaced === false) throw Error("opening_required");
       if(companion!==null&&(typeof companion!=="string"||!visible(s).includes(companion)))throw Error("companion_unavailable");
       const seconds=duration(s,to),now=clock.view();
       if(now.activity?.id!==id||now.activity.endSecond!==now.second+seconds)throw Error("travel_clock_mismatch");
@@ -54,6 +61,7 @@ function makeTimedNavigation(generic=false, independent=false):PluginModule{retu
     "move.finish":(s,p)=>{const r=route(s),now=clock.view();if(!r||object(p).id!==r.id||now.activity||now.second!==r.endSecond)throw Error("travel_clock_mismatch");return [{type:"move.arrived",payload:{from:r.from,to:r.to,companion:r.companion,id:r.id}}];},
     ...(independent ? { "move.npc-boundary": npcBoundary } : {}),
   },reducers:{
+    ...(opening ? { "move.opening-placed": openingPlacementEvent } : {}),
     "move.departed":(s,p)=>({...object(s),route:p}),
     "move.arrived":(s,p)=>{const r=route(s);if(!r||object(p).id!==r.id)throw Error("travel_route_invalid");const next={...object(object(s).positions)};if(r.companion)next[r.companion]=r.to;return {...object(s),location:r.to,positions:next,route:null};},
     ...(independent ? {
@@ -67,6 +75,7 @@ function makeTimedNavigation(generic=false, independent=false):PluginModule{retu
     } : {}),
   }});
   ctx.effect(()=>domain.dispose);
+  if (opening) mountOpeningPlacement(ctx, graph, domain.read);
   const current=()=>{const s=domain.read(),r=route(s);return r?`travel:${r.from}→${r.to} (${r.id})`:at(s);};
   ctx.provide(LOCATION_V1,{current,view(){const s=domain.read();return {location:current(),exits:route(s)?[]:[...(graph[at(s)] as string[])]};}} satisfies LocationV1);
   ctx.provide(TRAVEL_V1,{route:()=>route(domain.read()),visible:()=>visible(domain.read()),duration:to=>duration(domain.read(),to)} satisfies TravelV1);
@@ -84,3 +93,5 @@ function makeTimedNavigation(generic=false, independent=false):PluginModule{retu
 export const timedNavigation=makeTimedNavigation();
 export const activityNavigation=makeTimedNavigation(true);
 export const independentActivityNavigation=makeTimedNavigation(true,true);
+export const openingActivityNavigation = makeTimedNavigation(true, false, true);
+export const openingIndependentActivityNavigation = makeTimedNavigation(true, true, true);

@@ -38,13 +38,13 @@ flowchart TD
 | 空间导航 | navigation | 世界地图；`world.location.v1`、移动事实 | 两原创小地图、单步移动、独立替换已验证 |
 | 对话 | dialogue | `world.location.v1`、角色目录；对话候选 | 同场规则回复、持久历史已验证 |
 | 时间与历法 | clock | 逻辑时间推进、已确认时间事件 | R4.1.1 新组合支持连续整数秒、日历与单活动边界，兼容日级结算；真实移动/对白自动接线待 R4.1.2 |
-| 身份与初始化 | identity / content | 版本化世界内容、玩家选取身份、角色来源 | 当前仅静态配置；完整初始化未实现 |
+| 身份与初始化 | opening / content | 世界表单、玩家身份、起点与获权认知 | 两原创组合已接入可确认的通用开局；首次登场初始化待实现，见 [ADR-023](ADR-023-world-opening.md) |
 | Agent 决策 | agent provider | 结构化有限观察→候选行动 | Rule 与独立 Pi AI 0.84.1 已接入；实际 faux 通过，未调用远程 API |
 | 模型异常与重试 | model-retry / 模型 adapter | 安全错误码、可选有限重试 | 小型服务已验；默认旧 Pi 不重试，不建全局调度平台 |
 | 上下文构建 | context builder / 各内容 owner | 获权片段、稳定前缀、动态尾部 | R3.1 构建与 Pi faux 实际输入验证完成；远端缓存命中未测 |
 | CIF | character-cif / cognition-math | Identity、Epistemic、Belief、Social；独立 Memory/无状态计算 | R3.5.2 补充 v4 共用 math、独立门槛和联合1–3项 Identity 审核；真模型长期一致性待验，详见 [ADR-007](ADR-007-joint-identity-check.md) |
 | 历史与记忆 | history / evidence / memory / retrieval | 已提交客观事实；角色获权证据、授权检索、记忆形成 | R3.4.3 基础 lexical 检索、激活、动态上下文与日级 L1 已验；旧组合保留，向量/图谱/遗忘未实现 |
-| Flag 与剧情 | story | 内容条件、触发、分支候选 | 未实现 |
+| Flag 与剧情 | story / flags | 同一内容清单、开局、逻辑时钟与领域事实 | 节点触发、跳时补跑、原创委托机会、类型化 Flag 和组合条件已实现，见 [ADR-024](ADR-024-story-nodes-and-flags.md)、[ADR-025](ADR-025-story-opportunity-and-commission.md) 与 [ADR-026](ADR-026-typed-flags-and-story-conditions.md) |
 | 日程及自主行为 | scheduler | 时间事件、角色状态、任务候选 | 未实现 |
 | 通信 | messaging | 联系人可达性、投递/阅读/回复事实 | 未实现 |
 | 可选玩法 | combat、inventory 等 | 稳定领域能力，独立规则与状态 | 未实现；校园不得被要求安装战斗 |

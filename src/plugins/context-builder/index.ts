@@ -41,7 +41,7 @@ export function contextBuilder(bindings: readonly ContextSourceBinding[]): Plugi
       const input = normalizeAgentObservation(observation);
       const projectedActions = actions.map(a => ({ id: a.id, description: a.description, fields: a.fields.map(f => ({ name: f.name, description: f.description, maxLength: f.maxLength })) }));
       // Mandatory current input is reserved first; optional fragments cannot displace it.
-      const tail = JSON.stringify({ observation: { self: { id: input.self.id }, scene: input.scene, playerText: input.playerText, recentPublicDialogue: input.recentPublicDialogue }, actions: projectedActions }) + "\n";
+      const tail = JSON.stringify({ observation: { self: { id: input.self.id }, scene: input.scene, playerText: input.playerText, recentPublicDialogue: input.recentPublicDialogue, provisionalDialogue: input.provisionalDialogue }, actions: projectedActions }) + "\n";
       const rows: Row[] = [];
       if (input.self.profile.trim()) rows.push(row("observation", { id: "legacy-profile", revision: "1", audience: { kind: "actor", actorId: input.self.id }, stability: "stable", priority: 100, required: true, text: input.self.profile }));
       for (const entry of resolved) {

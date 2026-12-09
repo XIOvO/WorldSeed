@@ -4,6 +4,7 @@ import { EVIDENCE_DELIVER, EVIDENCE_V1, type EvidenceV1 } from "../sdk/services/
 import type { TurnCommitPort, TurnRequest, TurnV1 } from "../sdk/services/turn.ts";
 import { runTurn } from "./turn.ts";
 import {EVIDENCE_V2,EVIDENCE_EVENT_DELIVER,EVENT_TIME_V1,type EventEvidenceV2,type EventTimeV1} from "../sdk/services/evidence-events.ts";
+import { EVIDENCE_OCCURRENCE_V1, type EvidenceOccurrenceV1 } from "../sdk/services/evidence-occurrence.ts";
 
 export interface EvidenceHost extends TurnCommitPort {
   history(): Event[];
@@ -19,12 +20,15 @@ export function catchUpEvidence(host: EvidenceHost, limit = 128): EvidenceSync {
   const cursor = evidence.cursor();
   const history=host.history(),pending = history.filter(e => e.sequence > cursor && evidence.supports(e.type)).sort((a, b) => a.sequence - b.sequence);
   let timeline:ReturnType<EventTimeV1["timeline"]>|undefined;
+  const occurrence = archive && host.service<EvidenceOccurrenceV1>(EVIDENCE_OCCURRENCE_V1);
   if(archive&&pending.length){try{timeline=host.service<EventTimeV1>(EVENT_TIME_V1)?.timeline(history);}catch{return {processed:0,remaining:pending.length,failure:{sourceSequence:pending[0].sequence,reason:"event_time_history_invalid"}};}}
   let processed = 0;
   for (const source of pending.slice(0, limit)) {
     try {
-      const payload={sequence:source.sequence,commandId:source.commandId,type:source.type,payload:source.payload},stamp=timeline?.get(source.sequence);
-      if(timeline&&!stamp)throw Error("event_time_missing");
+      const payload={sequence:source.sequence,commandId:source.commandId,type:source.type,payload:source.payload};
+      const committed = timeline?.get(source.sequence);
+      if ((timeline || occurrence) && !committed) throw Error("event_time_missing");
+      const stamp = committed && occurrence ? occurrence.time(source, committed) : committed;
       const prepared = host.prepare({ id: `evidence:${source.sequence}`, type: archive?EVIDENCE_EVENT_DELIVER:EVIDENCE_DELIVER, payload: archive?{event:payload,time:stamp?{...stamp}:null}:payload });
       if (prepared.kind === "ready") {
         try { host.executePrepared(prepared.ticket, null); } finally { try { host.cancelPrepared(prepared.ticket); } catch { /* may already be closed */ } }
