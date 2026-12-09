@@ -12,7 +12,9 @@ import { runGm } from "./gm.ts";
 import { runSchedule } from "./schedule.ts";
 import { runStory } from "./story.ts";
 import { runStoryFlags } from "./story-flags.ts";
+import { runStoryLifecycle } from "./story-lifecycle.ts";
 import { WORLD_SCHEDULE_V1, type WorldScheduleV1 } from "../sdk/services/schedule.ts";
+import { STORY_V1, type StoryV1 } from "../sdk/services/story.ts";
 
 const dayPassLimit = 4;
 
@@ -61,8 +63,12 @@ export function createWorldMaintenance(host: Host, names: readonly WorldMaintena
   async function maintain(signal: AbortSignal) {
     const schedule = runSchedule(host, signal);
     const flags = schedule?.pending ? null : runStoryFlags(host, signal);
-    const story = schedule?.pending || flags?.pending ? null : runStory(host, signal);
-    const gm = schedule?.pending || flags?.pending || story?.pending ? null : await runGm(host, signal);
+    const blocked = schedule?.pending || flags?.pending;
+    const lifecycleIngest = blocked ? null : runStoryLifecycle(host, signal, false);
+    const story = blocked || lifecycleIngest?.pending ? null : runStory(host, signal);
+    const lifecycleOffers = blocked || lifecycleIngest?.pending || story?.pending ? null : runStoryLifecycle(host, signal, true, Boolean(story?.processed));
+    const gm = blocked || lifecycleIngest?.pending || story?.pending || lifecycleOffers?.pending ? null : await runGm(host, signal);
+    const lifecycle = (gm?.completed ? runStoryLifecycle(host, signal, false) : null) ?? lifecycleOffers ?? lifecycleIngest;
     const extensions = schedule?.pending ? [] : await runMaintenanceServices(services, signal);
     let evidence: EvidenceSync | null = null;
     const daily: Awaited<ReturnType<typeof consolidateDailyMemory>> = { processed: 0, recorded: 0, failures: [] };
@@ -96,9 +102,10 @@ export function createWorldMaintenance(host: Host, names: readonly WorldMaintena
         }
         if (!progress || errors.length || evidence?.failure || daily.failures.length || review.failures.length) break;
       }
-      pending = signal.aborted || schedule?.pending === true || flags?.pending === true || story?.pending === true || gm?.pending === true || extensions.some(step => step.pending) || evidence === null || evidence.remaining > 0 || memoryDue(day) || cognitionDue(day);
+      const followupsDue = lifecycle && host.service<StoryV1>(STORY_V1)?.nextBatch() != null;
+      pending = signal.aborted || schedule?.pending === true || flags?.pending === true || story?.pending === true || lifecycle?.pending === true || followupsDue === true || gm?.pending === true || extensions.some(step => step.pending) || evidence === null || evidence.remaining > 0 || memoryDue(day) || cognitionDue(day);
     } catch { errors.push("status"); }
-    return { evidence, memory: daily, cognition: review, pending, errors, ...(gm ? { gm } : {}), ...(schedule ? { schedule } : {}), ...(flags ? { flags } : {}), ...(story ? { story } : {}), ...(extensions.length ? { extensions } : {}) };
+    return { evidence, memory: daily, cognition: review, pending, errors, ...(gm ? { gm } : {}), ...(schedule ? { schedule } : {}), ...(flags ? { flags } : {}), ...(story ? { story } : {}), ...(lifecycle ? { lifecycle } : {}), ...(extensions.length ? { extensions } : {}) };
   }
 
   return {

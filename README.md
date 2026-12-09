@@ -96,6 +96,10 @@ GM 通过 `withGm(profile, providers)` 显式装配机会服务，`gmCampus` 提
 
 原创校园委托组合由 `commissionCampus(decision, interpreter)` 装配。用 `node --test tests/commission.test.ts` 复现剧情机会、角色请求、玩家次日发现和交付的完整流程。方案对照与领域边界见 [ADR-025](ADR-025-story-opportunity-and-commission.md)。
 
+剧情生命周期版由 `lifecycleCommissionCampus(decision, interpreter)` 装配。用 `node --test tests/story-lifecycle.test.ts` 复现延期、读档、失效及纸质和在线结果分流。状态、结果与 GM 的职责见 [ADR-027](ADR-027-story-lifecycle-and-outcomes.md)。
+
+春物单节点试验由 `oregairuSchool(decision, interpreter, opening)` 独立装配，节点出处、改编范围及三个开局见 [春物单节点资料](OREGAIRU_PRIMARY_EXCLUSION.md)。
+
 需要类型化 Flag 和组合触发时，世界可选择 `withStoryFlags(profile, definitions, bindings)` 和 `withStoryRules(profile, nodes, rules)`。配置支持事件到 Flag 的映射、AND / OR / NOT、开局与命名时间锚点，以及所属领域提供的当前观测。接线和跨时段语义见 [ADR-026](ADR-026-typed-flags-and-story-conditions.md)。
 
 2026-12-06 R3.4.2：新增独立 `memoryCampus(decision,generator)`，`piMemoryGenerator(binding)` 使用同一 Pi JSON 调用及有限重试。可信应用 `openMemoryWorld` / `runMemoryTurn` 批量整理，`consolidateMemory(host,true)` 显式结束短窗口；角色候选经原始证据/引文校验与 prepared 提交，失败原事实不丢。48/48 本地测试通过，未接真实 API、自动场景生命周期或检索。
