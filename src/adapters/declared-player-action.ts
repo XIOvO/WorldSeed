@@ -16,7 +16,8 @@ function validatePlan(p:PlayerActionPlan,provider:PlayerCapabilityV1){
   return structuredClone(p);
 }
 /** Generic application session: confirmation and atomic commit only, no domain switch. */
-export function createDeclaredActionSession(host:Host){
+type ActivateActors = (actors: readonly string[], revision: number, signal: AbortSignal) => Promise<number>;
+export function createDeclaredActionSession(host:Host, activate?: ActivateActors){
   const catalog=host.service<PlayerCapabilityCatalogV1>(PLAYER_CAPABILITY_CATALOG_V1),interpreter=host.service<PlayerActionInterpreterV2>(PLAYER_ACTION_INTERPRETER_V2);if(!catalog||!interpreter)throw Error("player_capability_dependencies_missing");
   if(activeHosts.has(host))throw Error("player_action_session_exists");activeHosts.add(host);
   let pending:Pending|undefined,active:AbortController|undefined,generation=0,closed=false;
@@ -30,8 +31,24 @@ export function createDeclaredActionSession(host:Host){
     fence(rev,r);if(!Array.isArray(recipients)||recipients.length>8||new Set(recipients).size!==recipients.length||recipients.some(x=>typeof x!=="string"||!x.trim()||x.length>160))throw Error("dialogue_recipient_invalid");
     const {d,p}=resolve(action);if(speech!==null&&(speech!==input||d.speech==="forbid"))throw Error("player_speech_invalid");
     const request:CapabilityInput={action:structuredClone(action),input,speech:d.speech==="separate"?null:speech,recipients:[...recipients],requestId:id};
-    let spoken:PlayerActionPlan|undefined;
-    if(speech!==null&&d.speech==="separate"){const a=spokenAction(),sp=resolve(a).p;spoken=validatePlan(await sp.plan({...request,action:a,speech},r.signal),sp);fence(rev,r);if(spoken.start!==null)throw Error("player_plan_invalid");}
+    const separateSpeech = speech !== null && d.speech === "separate" ? spokenAction() : undefined;
+    const speechPlan = separateSpeech && { provider: resolve(separateSpeech).p, input: { ...request, action: separateSpeech, speech } };
+    if (activate) {
+      const actors = [
+        ...(speechPlan?.provider.participants?.(speechPlan.input) ?? []),
+        ...(p.participants?.(request) ?? []),
+      ];
+      if (actors.length) {
+        rev = await activate(actors, rev, r.signal);
+        fence(rev, r);
+      }
+    }
+    let spoken: PlayerActionPlan | undefined;
+    if (speechPlan) {
+      spoken = validatePlan(await speechPlan.provider.plan(speechPlan.input, r.signal), speechPlan.provider);
+      fence(rev, r);
+      if (spoken.start !== null) throw Error("player_plan_invalid");
+    }
     const planned=validatePlan(await p.plan(request,r.signal),p);fence(rev,r);resolve(action);
     if(spoken&&planned.maxConcurrentSeconds!==undefined&&spoken.seconds>planned.maxConcurrentSeconds)throw Error("speech_boundary_exceeded");
     const seconds=Math.max(planned.seconds,spoken?.seconds??0),minimum=Math.max(planned.minimumSeconds,spoken?.minimumSeconds??0),steps:ActionPlanStep[]=[...(spoken?.before??[]),...planned.before];

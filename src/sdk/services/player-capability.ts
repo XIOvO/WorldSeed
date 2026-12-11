@@ -18,6 +18,8 @@ export interface PlayerCapabilityV1 {
   context?():Json;
   parseLiteral?(actionId:string,field:string,input:string):string|undefined;
   validate(action:Readonly<DeclaredPlayerAction>):boolean;
+  /** Actors whose cognition this action needs before planning. */
+  participants?(input: Readonly<CapabilityInput>): readonly string[];
   plan(input:Readonly<CapabilityInput>,signal?:AbortSignal):Promise<PlayerActionPlan>|PlayerActionPlan;
 }
 export interface PlayerCapabilityCatalogV1 {list():readonly PlayerCapabilityDescriptor[];resolve(id:string):PlayerCapabilityV1|undefined;}

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { runSchedule } from "../src/adapters/schedule.ts";
 import { openPlayerWorld } from "../src/adapters/player-world.ts";
 import { upgradeStorySave } from "../src/adapters/story-save-upgrade.ts";
 import { mockTypedDecision } from "../src/plugins/typed-decision-mock/index.ts";
@@ -19,7 +20,7 @@ import { STORY_FLAGS_V1, type StoryFlagsV1 } from "../src/sdk/services/story-rul
 import { STORY_LIFECYCLE_TICK, STORY_LIFECYCLE_V1, STORY_OFFER_READY, STORY_OUTCOMES_V1, type StoryLifecycleV1 } from "../src/sdk/services/story-lifecycle.ts";
 import { DECISION_V1, type DecisionV1 } from "../src/sdk/services/turn.ts";
 import { UNIFIED_STORY_INGEST, UNIFIED_STORY_OFFER_READY, UNIFIED_STORY_V1, type UnifiedStoryV1 } from "../src/sdk/services/unified-story.ts";
-import { lifecycleCommissionCampus } from "../src/worlds/commission-campus.ts";
+import { flaggedCommissionCampus, lifecycleCommissionCampus } from "../src/worlds/commission-campus.ts";
 import { withGm } from "../src/worlds/gm-campus.ts";
 import { withStoryFlags, withStoryRules, withUnifiedStory } from "../src/worlds/story-world.ts";
 
@@ -36,12 +37,12 @@ const events = (game: Game, type: string) => game.host.history().filter(event =>
 const story = (game: Game) => game.host.service<StoryV1>(STORY_V1)!;
 const unified = (game: Game) => game.host.service<UnifiedStoryV1>(UNIFIED_STORY_V1)!.status(node);
 
-function profile(decide: DecisionV1["decide"], id = node) {
+function profile(decide: DecisionV1["decide"], id = node, build = lifecycleCommissionCampus) {
   const module: PluginModule = {
     id: "lifecycle-fixture-agent", version: "1.0.0", inject: [], provides: [DECISION_V1],
     apply(ctx) { ctx.provide(DECISION_V1, { decide }); },
   };
-  return lifecycleCommissionCampus({ module, config: null },
+  return build({ module, config: null },
     { module: mockTypedDecision(() => { throw Error("fixture_explicit_only"); }), config: null }, id);
 }
 
@@ -637,3 +638,102 @@ test("story lifecycle: model failure only retries GM and an elapsed deadline can
     assert.equal(calls, 2);
   } finally { await resumed.close(); }
 });
+
+for (const outcome of ["paper", "online", "elsewhere"] as const) {
+  test(`registration Flag drives unified Story through SQLite reopen and ${outcome} outcome`, async t => {
+    let calls = 0;
+    const configured = profile(async () => ++calls === 1 ? defer : propose, node, flaggedCommissionCampus);
+    const file = save(t);
+    const flags = (game: Game) => game.host.service<StoryFlagsV1>(STORY_FLAGS_V1)!;
+    const flag = "registration-open";
+    const noticeAt = "2025-04-08T09:15:00";
+    let noticeSequence: number;
+    const game = await openPlayerWorld(configured, file);
+    try {
+      await start(game);
+      assert.equal(flags(game).definition(flag)?.initial, false);
+      await wait(game, 4200);
+      assert.equal(events(game, "schedule.opened").length, 1);
+      assert.equal(object(events(game, "schedule.opened")[0].payload).id, "notice:reading-room");
+      assert.equal(story(game).status(node), null);
+      assert.deepEqual(flags(game).changes(flag), []);
+      assert.equal(calls, 0);
+
+      game.host.execute({ id: "fixture:reach-registration-notice", type: "clock.advance", payload: { seconds: 300 } });
+      runSchedule(game.host, new AbortController().signal);
+      const announcement = events(game, "schedule.opened").find(event =>
+        object(event.payload).id === "notice:reading-list-registration");
+      assert.ok(announcement);
+      noticeSequence = announcement.sequence;
+      assert.deepEqual(flags(game).changes(flag), []);
+      assert.equal(story(game).status(node), null);
+    } finally { await game.close(); }
+
+    const deferred = await openPlayerWorld(configured, file);
+    try {
+      assert.deepEqual(flags(deferred).changes(flag), [
+        { value: true, at: noticeAt, sourceEventId: noticeSequence, revision: 1 },
+      ]);
+      assert.equal(story(deferred).status(node)?.at, noticeAt);
+      assert.equal(status(deferred).phase, "deferred");
+      assert.equal(status(deferred).retryAt, retryAt);
+      assert.equal(events(deferred, UNIFIED_STORY_OFFER_READY).length, 1);
+      assert.equal(calls, 1);
+      if (outcome === "elsewhere") {
+        deferred.host.execute({ id: "fixture:external-registration", type: "commission.settle-externally", payload: null });
+      }
+    } finally { await deferred.close(); }
+
+    const resumed = await openPlayerWorld(configured, file);
+    try {
+      assert.equal(flags(resumed).changes(flag).length, 1);
+      assert.equal(events(resumed, "story.triggered").length, 1);
+      await wait(resumed, 86099);
+      assert.equal(calls, 1);
+      assert.equal(status(resumed).phase, outcome === "elsewhere" ? "invalidated" : "deferred");
+      await wait(resumed, 1);
+      if (outcome === "elsewhere") {
+        const [fact] = events(resumed, "commission.fulfilled-elsewhere");
+        assert.equal(status(resumed).outcome?.key, "already-completed");
+        assert.deepEqual(status(resumed).outcome?.evidenceIds, [fact.sequence]);
+        assert.equal(events(resumed, UNIFIED_STORY_OFFER_READY).length, 1);
+        assert.equal(events(resumed, "commission.received").length, 0);
+        assert.equal(story(resumed).status("reading-list-online-review"), null);
+        assert.equal(story(resumed).status("reading-list-paper-archive"), null);
+      } else {
+        assert.equal(calls, 2);
+        assert.equal(status(resumed).phase, "active");
+        await move(resumed, "教室");
+        await act(resumed, "commission.inspect");
+        await act(resumed, "commission.accept");
+        await move(resumed, "图书馆");
+        await act(resumed, "commission.prepare", { mode: outcome });
+        await move(resumed, "教室");
+        await act(resumed, "commission.submit");
+
+        const [fact] = events(resumed, "commission.completed");
+        const online = outcome === "online";
+        assert.equal(status(resumed).outcome?.key, online ? "online-form-adopted" : "paper-form-completed");
+        assert.deepEqual(status(resumed).outcome?.evidenceIds, [fact.sequence]);
+        assert.equal(resumed.storyNode!(node).eligibility, "triggered");
+        assert.equal(resumed.storyNode!(node).lifecycle, "resolved");
+        assert.equal(story(resumed).status("reading-list-online-review")?.phase ?? null, online ? "triggered" : null);
+        assert.equal(story(resumed).status("reading-list-paper-archive")?.phase ?? null, online ? null : "triggered");
+        assert.equal(events(resumed, UNIFIED_STORY_OFFER_READY).length, 2);
+      }
+      const before = resumed.host.history().length;
+      await resumed.catchUp();
+      assert.equal(resumed.host.history().length, before);
+    } finally { await resumed.close(); }
+
+    const finished = await openPlayerWorld(configured, file);
+    try {
+      assert.equal(status(finished).phase, outcome === "elsewhere" ? "invalidated" : "resolved");
+      assert.equal(flags(finished).changes(flag).length, 1);
+      const terminalFacts = events(finished, outcome === "elsewhere" ? "commission.fulfilled-elsewhere" : "commission.completed");
+      assert.equal(terminalFacts.length, 1);
+      assert.deepEqual(status(finished).outcome?.evidenceIds, [terminalFacts[0].sequence]);
+      assert.equal(calls, outcome === "elsewhere" ? 1 : 2);
+    } finally { await finished.close(); }
+  });
+}

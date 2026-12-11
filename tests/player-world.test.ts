@@ -5,22 +5,26 @@ import { join } from "node:path";
 import test from "node:test";
 import { fauxProvider, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { createDeclaredActionSession } from "../src/adapters/declared-player-action.ts";
+import { upgradeAdditiveSave } from "../src/adapters/save-upgrade.ts";
 import { openPlayerWorld } from "../src/adapters/player-world.ts";
 import { boot } from "../src/host/boot.ts";
 import { mockTypedDecision } from "../src/plugins/typed-decision-mock/index.ts";
 import { piDecision } from "../src/plugins/decision-pi/index.ts";
 import { ACTIVITY_CLOCK_V1, type ActivityClockV1 } from "../src/sdk/services/activity-clock.ts";
-import { EVIDENCE_V2, type EventEvidenceV2 } from "../src/sdk/services/evidence-events.ts";
+import { EVIDENCE_V2, EVENT_TIME_V1, type EventEvidenceV2, type EventTimeV1 } from "../src/sdk/services/evidence-events.ts";
 import {
   COGNITION_CHECK_V4, COGNITION_REVIEW_V4, DAILY_GENERATOR_V3, DAILY_MEMORY_V3, IDENTITY_AUDIT_V3,
   type EventCognitionCheck, type EventCognitionReview, type EventDailyGenerator, type EventDailyMemory,
 } from "../src/sdk/services/event-consumers.ts";
 import { DECISION_V1, type DecisionV1 } from "../src/sdk/services/turn.ts";
-import { DOMAIN_REGISTRY, domainRegistry, type PluginModule, type WorldProfile } from "../src/sdk/index.ts";
+import { DOMAIN_REGISTRY, domainRegistry, object, type PluginModule, type WorldProfile } from "../src/sdk/index.ts";
 import { DIALOGUE_V1, type DialogueV1 } from "../src/sdk/services/dialogue.ts";
+import { DIALOGUE_TRANSCRIPT_V1, type DialogueTranscriptV1 } from "../src/sdk/services/dialogue-transcript.ts";
+import { STORY_LIFECYCLE_V1, type StoryLifecycleV1 } from "../src/sdk/services/story-lifecycle.ts";
 import type { WorldMaintenanceService } from "../src/sdk/services/world-maintenance.ts";
 import { activityClockWorld } from "../src/worlds/activity-clock-campus.ts";
 import { agentCampus } from "../src/worlds/agent-campus.ts";
+import { continuousCommissionMemoryCampus, flaggedCommissionMemoryCampus, scheduledCommissionMemoryCampus } from "../src/worlds/commission-campus.ts";
 import { declaredActionWorld, withContinuousGroupDialogue } from "../src/worlds/declared-action-campus.ts";
 import { eventConsumerWorld } from "../src/worlds/event-consumer-campus.ts";
 import { eventEvidenceWorld } from "../src/worlds/event-evidence-campus.ts";
@@ -423,4 +427,427 @@ test("player action model sees player-witnessed dialogue and excludes an NPC-onl
     assert.ok(observed.includes(witnessed));
     assert.ok(!observed.includes(secret));
   } finally { await game.close(); }
+});
+
+test("player world: reading club commission recovers GM, Evidence, L1 and CIF in order without replay", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "commission-maintenance-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "world.sqlite");
+  const monitor = "班长";
+  const commissionNode = "reading-list-request";
+  const extensionName = "world.maintenance.commission-checkpoint.v1";
+  const trace: string[] = [];
+  let decisions = 0;
+  let failExtension = true;
+  let failMemory = true;
+  let failReview = true;
+  const decision = bind(DECISION_V1, {
+    async decide() {
+      if (++decisions === 1) throw Error("fixture_gm_unavailable");
+      return { capability: "commission.propose.v1", args: { text: "一起整理读书会的报名表吧。" } };
+    },
+  } satisfies DecisionV1);
+  const generator = bind(DAILY_GENERATOR_V3, {
+    fits: () => true,
+    async generate(brief) {
+      trace.push(`memory:${brief.actorId}`);
+      assert.deepEqual(brief.evidence.map(item => item.sourceType), ["commission.received"]);
+      if (failMemory && brief.actorId === actor) throw Error("fixture_memory_unavailable");
+      return { summary: "收到了读书会委托", entries: brief.evidence.map(item => ({
+        content: "班长提出整理报名表的委托。", importance: 0.8, emotions: [], cues: [], evidenceIds: [item.id],
+      })) };
+    },
+  } satisfies EventDailyGenerator);
+  const reviewer = bind(COGNITION_REVIEW_V4, {
+    async assess(brief) {
+      trace.push(`review:${brief.actorId}`);
+      assert.deepEqual(brief.evidence.map(item => item.sourceType), ["commission.received"]);
+      assert.deepEqual(brief.memory.entries[0].evidenceIds, brief.evidence.map(item => item.id));
+      if (failReview && brief.actorId === actor) throw Error("fixture_review_unavailable");
+      return { l2: { impacts: [], knowledge: [] }, identityImpacts: [] };
+    },
+    async revise() { return []; },
+    async proposeIdentityBatch() { return []; },
+  } satisfies EventCognitionReview);
+  const auditor = bind(IDENTITY_AUDIT_V3, { async auditBatch() { throw Error("unexpected_identity_audit"); } });
+  const extension: PluginModule = {
+    id: "commission-checkpoint-fixture", version: "1.0.0",
+    inject: [STORY_LIFECYCLE_V1, EVIDENCE_V2], provides: [extensionName],
+    apply(ctx) {
+      const story = ctx.get(STORY_LIFECYCLE_V1) as StoryLifecycleV1;
+      const evidence = ctx.get(EVIDENCE_V2) as EventEvidenceV2;
+      ctx.provide(extensionName, { run() {
+        const active = story.status(commissionNode).phase === "active";
+        const archived = evidence.read(actor).some(item => item.sourceType === "commission.received");
+        if (active && !archived) {
+          trace.push("active-before-evidence");
+          if (failExtension) throw Error("fixture_extension_unavailable");
+        }
+        return { pending: false };
+      } } satisfies WorldMaintenanceService);
+    },
+  };
+  const base = flaggedCommissionMemoryCampus(decision, { module: typed, config: null }, { generator, reviewer, auditor });
+  const profile = { ...base, plugins: [...base.plugins, { module: extension, config: null }], maintenance: [extensionName] as const };
+  const game = await openPlayerWorld(profile, file);
+  let clockFactId: number;
+  try {
+    await game.opening!.confirm({ name: "新生", class: "class-a" });
+    const turn = await game.explicit({ id: "time.wait", args: { seconds: "4500" } });
+    const clockFact = turn.receipt.events.find(event => event.type === "clock.advanced");
+    assert.ok(clockFact);
+    clockFactId = clockFact.sequence;
+    assert.equal(turn.maintenance.gm?.failure, true);
+    assert.equal(turn.maintenance.pending, true);
+    assert.equal(game.host.history().some(event => event.type === "commission.received"), false);
+    assert.equal(turn.maintenance.evidence?.processed, 0);
+  } finally { await game.close(); }
+
+  const reopened = await openPlayerWorld(profile, file);
+  let sourceSequence: number;
+  let midnightSequence: number;
+  try {
+    assert.equal(reopened.startup.gm?.completed, 1);
+    assert.equal(reopened.startup.extensions?.[0].failure, true);
+    assert.equal(reopened.startup.evidence?.processed, 1);
+    assert.deepEqual(trace, ["active-before-evidence"]);
+    const history = reopened.host.history();
+    const [receipt] = history.filter(event => event.type === "commission.received");
+    sourceSequence = receipt.sequence;
+    assert.equal(history.filter(event => event.sequence === clockFactId && event.type === "clock.advanced").length, 1);
+    const stageTypes = ["schedule.opened", "flags.ingested", "story.triggered", "story.offer-ready", "gm.ingested",
+      "gm.deferred", "commission.received", "story.lifecycle-ingested", "evidence.event-delivered"];
+    let previous = clockFactId;
+    for (const type of stageTypes) {
+      const event = history.find(event => event.type === type && event.sequence > previous);
+      assert.ok(event, `expected ${type} after sequence ${previous}`);
+      previous = event.sequence;
+    }
+
+    const archive = reopened.host.service<EventEvidenceV2>(EVIDENCE_V2)!;
+    assert.deepEqual(archive.read(actor).map(item => item.sourceSequence), [sourceSequence]);
+    assert.deepEqual(archive.read(monitor).map(item => item.sourceSequence), [sourceSequence]);
+    assert.deepEqual(archive.read("管理员"), []);
+    failExtension = false;
+    assert.equal((await reopened.catchUp()).pending, false);
+
+    const nextDay = await reopened.explicit({ id: "time.wait", args: { seconds: "53100" } });
+    const midnight = nextDay.receipt.events.find(event => event.type === "clock.day-ended");
+    assert.ok(midnight);
+    midnightSequence = midnight.sequence;
+    assert.equal(nextDay.maintenance.pending, true);
+    assert.deepEqual(nextDay.maintenance.memory.failures.map(item => item.actorId), [actor]);
+    assert.deepEqual(nextDay.maintenance.cognition.failures, []);
+    assert.ok(trace.indexOf(`memory:${monitor}`) < trace.indexOf(`review:${monitor}`));
+    assert.ok(trace.includes(`review:${monitor}`));
+    assert.ok(!trace.includes(`review:${actor}`));
+
+    failMemory = false;
+    const retry = await reopened.catchUp();
+    assert.equal(retry.memory.recorded, 1);
+    assert.deepEqual(retry.cognition.failures.map(item => item.actorId), [actor]);
+  } finally { await reopened.close(); }
+
+  failReview = false;
+  const resumed = await openPlayerWorld(profile, file);
+  try {
+    assert.equal(resumed.startup.pending, false);
+    assert.equal(resumed.startup.evidence?.processed, 0);
+    assert.equal(resumed.startup.memory.processed, 0);
+    assert.equal(resumed.startup.cognition.revised, 0);
+    assert.equal(trace.filter(step => step === `memory:${monitor}`).length, 1);
+    assert.equal(trace.filter(step => step === `review:${monitor}`).length, 1);
+    assert.equal(trace.filter(step => step === `memory:${actor}`).length, 2);
+    assert.equal(trace.filter(step => step === `review:${actor}`).length, 2);
+    assert.equal(decisions, 2);
+    const history = resumed.host.history();
+    assert.deepEqual(history.filter(event => event.type === "clock.day-ended").map(event => event.sequence), [midnightSequence]);
+    assert.deepEqual(history.filter(event => event.type === "commission.received").map(event => event.sequence), [sourceSequence]);
+    assert.equal(history.filter(event => event.type === "evidence.event-delivered" && object(event.payload).sourceSequence === sourceSequence).length, 1);
+    assert.equal(resumed.host.service<EventCognitionCheck>(COGNITION_CHECK_V4)!.nextDay(actor), 2);
+    assert.equal(resumed.host.service<EventDailyMemory>(DAILY_MEMORY_V3)!.read(actor).length, 1);
+    assert.equal((await resumed.catchUp()).pending, false);
+    assert.equal(resumed.host.history().length, history.length);
+  } finally { await resumed.close(); }
+});
+
+test("player world: adding a plugin offline preserves evidence, daily memory and cognition progress", async t => {
+  const folder = mkdtempSync(join(tmpdir(), "player-save-upgrade-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const original = join(folder, "source.sqlite"), copy = join(folder, "upgraded.sqlite");
+  let generated = 0;
+  const source = profile(() => { generated++; });
+  const added = "world.tutorial-notes.v1";
+  const target = { id: source.id + "-notes", plugins: [...source.plugins, bind(added, { title: "游玩笔记" })] };
+  const archive = (game: Awaited<ReturnType<typeof openPlayerWorld>>) => game.host.service<EventEvidenceV2>(EVIDENCE_V2)!;
+  const memory = (game: Awaited<ReturnType<typeof openPlayerWorld>>) => game.host.service<EventDailyMemory>(DAILY_MEMORY_V3)!;
+  const cognition = (game: Awaited<ReturnType<typeof openPlayerWorld>>) => game.host.service<EventCognitionCheck>(COGNITION_CHECK_V4)!;
+  const game = await openPlayerWorld(source, original);
+  let history, evidence, diary, reviewDay;
+  try {
+    await game.speak("明天见", [actor]);
+    const result = await game.explicit(wait);
+    assert.equal(result.maintenance.pending, false);
+    history = game.host.history();
+    evidence = archive(game).read(actor);
+    diary = memory(game).read(actor);
+    reviewDay = cognition(game).nextDay(actor);
+    assert.ok(evidence.length > 0 && diary.length > 0 && reviewDay > 1);
+  } finally { await game.close(); }
+
+  const generationCalls = generated;
+  assert.deepEqual((await upgradeAdditiveSave(original, copy, source, target)).addedNamespaces, []);
+  const upgraded = await openPlayerWorld(target, copy);
+  try {
+    assert.equal(upgraded.startup.pending, false);
+    assert.deepEqual(upgraded.host.service(added), { title: "游玩笔记" });
+    assert.deepEqual(upgraded.host.history(), history);
+    assert.deepEqual(archive(upgraded).read(actor), evidence);
+    assert.deepEqual(memory(upgraded).read(actor), diary);
+    assert.equal(cognition(upgraded).nextDay(actor), reviewDay);
+    assert.equal(generated, generationCalls);
+    const action = await upgraded.speak("今天继续", [actor]);
+    assert.ok(action.receipt.events.some(event => event.type === "talk.spoke"));
+    assert.equal(archive(upgraded).read(actor).length, evidence.length + 1);
+  } finally { await upgraded.close(); }
+});
+
+for (const backlog of [false, true]) {
+  test(`reading club: cross-midnight travel uses occurrence dates on reopen (${backlog ? "schedule backlog" : "mid-trip save"})`, async t => {
+    const folder = mkdtempSync(join(tmpdir(), "commission-overnight-"));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    const file = join(folder, "campus.sqlite");
+    const registrationAt = 9 * 3600 + 15 * 60;
+    const midTripAt = 86_395, afterArrivalAt = 86_430;
+    const generated: string[] = [], reviewed: string[] = [];
+    const decision = bind(DECISION_V1, { async decide() {
+      return { capability: "commission.propose.v1", args: { text: "请整理读书会报名表。" } };
+    } } satisfies DecisionV1);
+    const generator = bind(DAILY_GENERATOR_V3, {
+      fits: () => true,
+      async generate(brief) {
+        generated.push(`${brief.actorId}:${brief.day}`);
+        return { summary: "读书会和行程", entries: brief.evidence.map(item => ({
+          content: item.sourceType, importance: 0.8, emotions: [], cues: [], evidenceIds: [item.id],
+        })) };
+      },
+    } satisfies EventDailyGenerator);
+    const reviewer = bind(COGNITION_REVIEW_V4, {
+      async assess(brief) {
+        reviewed.push(`${brief.actorId}:${brief.day}`);
+        assert.deepEqual(brief.memory.entries.flatMap(item => item.evidenceIds), brief.evidence.map(item => item.id));
+        return { l2: { impacts: [], knowledge: [] }, identityImpacts: [] };
+      },
+      async revise() { return []; },
+      async proposeIdentityBatch() { return []; },
+    } satisfies EventCognitionReview);
+    const auditor = bind(IDENTITY_AUDIT_V3, { async auditBatch() { throw Error("unexpected_identity_audit"); } });
+    const base = scheduledCommissionMemoryCampus(decision, { module: typed, config: null }, { generator, reviewer, auditor });
+    const profile: WorldProfile = backlog ? {
+      ...base, id: base.id + "-backlog",
+      plugins: base.plugins.map(entry => {
+        if (entry.module.id !== "world-schedule") return entry;
+        const config = object(entry.config);
+        assert.ok(Array.isArray(config.notices));
+        const notices = Array.from({ length: 32 }, (_, i) => ({ id: `night-notice-${i}`, title: "夜间公告", at: 86_385 }));
+        return { ...entry, config: { ...config, notices: [...config.notices, ...notices] } };
+      }),
+    } : base;
+    type Game = Awaited<ReturnType<typeof openPlayerWorld>>;
+    const advance = (game: Game, seconds: number) => game.explicit({ id: "time.wait", args: { seconds: String(seconds) } });
+    const archive = (game: Game) => game.host.service<EventEvidenceV2>(EVIDENCE_V2)!;
+    const diary = (game: Game) => game.host.service<EventDailyMemory>(DAILY_MEMORY_V3)!;
+    const travel = (game: Game) => archive(game).read(actor).filter(item => item.sourceType.startsWith("move.npc-"));
+
+    const game = await openPlayerWorld(profile, file);
+    try {
+      await game.opening!.confirm({ name: "新生", class: "class-a" });
+      const registration = await advance(game, registrationAt - 8 * 3600);
+      assert.equal(registration.maintenance.gm?.completed, 1);
+      assert.equal(game.host.service<StoryLifecycleV1>(STORY_LIFECYCLE_V1)!.status("reading-list-request").phase, "active");
+
+      const beforeSave = await advance(game, (backlog ? afterArrivalAt : midTripAt) - registrationAt);
+      if (backlog) {
+        assert.equal(beforeSave.maintenance.schedule?.pending, true);
+        assert.equal(beforeSave.maintenance.schedule?.processed, 32);
+        assert.equal(beforeSave.maintenance.memory.processed, 0);
+        assert.equal(beforeSave.maintenance.cognition.processed, 0);
+        assert.deepEqual(travel(game), []);
+        assert.equal(diary(game).nextDay(actor), 1);
+      } else {
+        assert.equal(beforeSave.maintenance.schedule?.pending, false);
+        assert.deepEqual(travel(game).map(item => [item.sourceType, item.time?.second]), [["move.npc-departed", 86_390]]);
+        assert.equal(diary(game).nextDay(actor), 1);
+      }
+      assert.deepEqual(generated, []);
+    } finally { await game.close(); }
+
+    const resumed = await openPlayerWorld(profile, file);
+    try {
+      if (backlog) {
+        assert.equal(resumed.startup.schedule?.processed, 2);
+        assert.equal(resumed.startup.pending, false);
+      } else {
+        assert.equal(resumed.startup.schedule?.processed, 0);
+        assert.equal(travel(resumed).length, 1);
+        assert.equal((await advance(resumed, afterArrivalAt - midTripAt)).maintenance.pending, false);
+      }
+      assert.equal(resumed.host.service<StoryLifecycleV1>(STORY_LIFECYCLE_V1)!.status("reading-list-request").phase, "active");
+      const records = travel(resumed);
+      assert.deepEqual(records.map(item => [item.sourceType, item.time?.date, item.time?.time]), [
+        ["move.npc-departed", "2025-04-08", "23:59:50"],
+        ["move.npc-arrived", "2025-04-09", "00:00:20"],
+      ]);
+      const history = resumed.host.history();
+      const timeline = resumed.host.service<EventTimeV1>(EVENT_TIME_V1)!.timeline(history);
+      assert.deepEqual(records.map(item => timeline.get(item.sourceSequence)?.second),
+        backlog ? [afterArrivalAt, afterArrivalAt] : [midTripAt, afterArrivalAt]);
+      assert.deepEqual(records.map(item => object(history.find(event => event.sequence === item.sourceSequence)!.payload).at),
+        [86_390, 86_420]);
+      assert.deepEqual(archive(resumed).read("班长").map(item => item.sourceType), ["commission.received"]);
+      assert.deepEqual(archive(resumed).read("管理员"), []);
+      const firstDay = diary(resumed).read(actor);
+      const firstDayEvidence = archive(resumed).read(actor).filter(item => item.time?.day === 1).map(item => item.id);
+      assert.deepEqual(firstDay.map(day => [day.day, day.entries.flatMap(entry => entry.evidenceIds)]), [[1, firstDayEvidence]]);
+
+      await advance(resumed, 86400);
+      assert.deepEqual(diary(resumed).read(actor).map(day => [day.day, day.entries.flatMap(entry => entry.evidenceIds)]),
+        [[1, firstDayEvidence], [2, [records[1].id]]]);
+      assert.deepEqual(generated.slice().sort(), [`${actor}:1`, `${actor}:2`, "班长:1"].sort());
+      assert.deepEqual(reviewed.slice().sort(), generated.slice().sort());
+    } finally { await resumed.close(); }
+
+    const final = await openPlayerWorld(profile, file);
+    try {
+      assert.equal(final.startup.pending, false);
+      assert.equal(final.startup.evidence?.processed, 0);
+      assert.equal(final.startup.memory.processed, 0);
+      assert.equal(final.startup.cognition.processed, 0);
+      assert.equal(travel(final).length, 2);
+      assert.equal(generated.length, 3);
+      assert.equal(reviewed.length, 3);
+      assert.equal(final.host.history().filter(event => event.type === "commission.received").length, 1);
+    } finally { await final.close(); }
+  });
+}
+
+test("reading club: same-round dialogue rolls back atomically and remains private after reopening", async t => {
+  const folder = mkdtempSync(join(tmpdir(), "commission-group-dialogue-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, "world.sqlite");
+  const faux = fauxProvider({ provider: "commission-dialogue-faux", models: [{ id: "fixture" }], tokensPerSecond: 100000 });
+  const decision = {
+    module: piDecision({ provider: faux.provider, mode: "offline" }, true),
+    config: { provider: faux.provider.id, model: "fixture", mode: "offline" },
+  };
+  const generator = bind(DAILY_GENERATOR_V3, {
+    fits: () => true,
+    async generate() { throw Error("test_stays_on_the_same_day"); },
+  } satisfies EventDailyGenerator);
+  const config = continuousCommissionMemoryCampus(decision, { module: typed, config: null }, {
+    generator, reviewer: bind(COGNITION_REVIEW_V4, {}), auditor: bind(IDENTITY_AUDIT_V3, {}),
+  });
+  type Game = Awaited<ReturnType<typeof openPlayerWorld>>;
+  const monitor = "班长", outsider = "管理员", participants = [actor, monitor];
+  const prompt = "报名改成线上怎么样？";
+  const firstReply = "我可以先建一份线上表单。";
+  const secondReply = "好，发出去之前加上报名截止时间。";
+  const failedDraft = "这是一句不会保存的报名草案。";
+  const utterances = (game: Game) => game.host.service<DialogueTranscriptV1>(DIALOGUE_TRANSCRIPT_V1)!.utterances();
+  const evidence = (game: Game, id: string) => game.host.service<EventEvidenceV2>(EVIDENCE_V2)!.read(id);
+  const time = (game: Game) => game.host.service<ActivityClockV1>(ACTIVITY_CLOCK_V1)!.view().second;
+  const reply = (text: string) => fauxAssistantMessage(JSON.stringify({ capability: "dialogue.speak.v1", args: { text } }));
+  const inspect = (request: { messages: { content: unknown }[] }) => {
+    const rows = String(request.messages[0].content).trimEnd().split("\n").map(line => JSON.parse(line));
+    const context = rows.find(row => row.id === "actual-utterances");
+    return { observation: rows.at(-1).observation,
+      heard: context ? JSON.parse(context.text).recentActualUtterances : [] };
+  };
+  const oldLines = [
+    { speaker: null, text: prompt }, { speaker: actor, text: firstReply }, { speaker: monitor, text: secondReply },
+  ];
+
+  const game = await openPlayerWorld(config, file);
+  try {
+    faux.setResponses([fauxAssistantMessage(JSON.stringify({
+      capability: "commission.propose.v1", args: { text: "请帮忙整理读书会报名。" },
+    }))]);
+    await game.opening!.confirm({ name: "新生", class: "class-a" });
+    const registration = await game.explicit({ id: "time.wait", args: { seconds: "4500" } });
+    assert.equal(registration.maintenance.gm?.completed, 1);
+
+    const priorHistory = game.host.history(), priorTime = time(game);
+    const priorEvidence = evidence(game, actor);
+    faux.setResponses([reply(failedDraft), request => {
+      const input = inspect(request);
+      assert.equal(input.observation.self.id, monitor);
+      assert.deepEqual(input.observation.provisionalDialogue, [{ speaker: actor, text: failedDraft }]);
+      assert.deepEqual(input.heard, []);
+      assert.deepEqual(game.host.history(), priorHistory);
+      assert.equal(time(game), priorTime);
+      return fauxAssistantMessage("invalid-json");
+    }]);
+    await assert.rejects(game.speak(prompt, participants), /pi_response_invalid/);
+    assert.deepEqual(game.host.history(), priorHistory);
+    assert.equal(time(game), priorTime);
+    assert.deepEqual(utterances(game), []);
+    assert.deepEqual(evidence(game, actor), priorEvidence);
+
+    await assert.rejects(game.speak(prompt, [actor, outsider]), /dialogue_recipient_required/);
+    faux.setResponses([request => {
+      const input = inspect(request);
+      assert.equal(input.observation.self.id, actor);
+      assert.equal(input.observation.provisionalDialogue, undefined);
+      assert.deepEqual(input.heard, []);
+      return reply(firstReply);
+    }, request => {
+      const input = inspect(request);
+      assert.equal(input.observation.self.id, monitor);
+      assert.deepEqual(input.observation.provisionalDialogue, [{ speaker: actor, text: firstReply }]);
+      assert.deepEqual(game.host.history(), priorHistory);
+      return reply(secondReply);
+    }]);
+    const delivered = await game.speak(prompt, participants);
+    assert.deepEqual(delivered.receipt.events.map(event => event.type), ["talk.spoke", "talk.actor-spoke", "clock.advanced"]);
+    assert.ok(time(game) > priorTime);
+    assert.deepEqual(utterances(game).map(({ speaker, text }) => ({ speaker, text })), oldLines);
+    assert.equal(evidence(game, actor).length - priorEvidence.length, 2);
+    assert.deepEqual(evidence(game, outsider), []);
+  } finally { await game.close(); }
+
+  const resumed = await openPlayerWorld(config, file);
+  try {
+    assert.deepEqual(utterances(resumed).map(({ speaker, text }) => ({ speaker, text })), oldLines);
+    const followUp = "那表单由谁来建？", nextReply = "表单由我来建。";
+    faux.setResponses([request => {
+      const input = inspect(request);
+      assert.equal(input.observation.self.id, actor);
+      assert.deepEqual(input.heard, oldLines);
+      assert.equal(input.observation.provisionalDialogue, undefined);
+      return reply(nextReply);
+    }, request => {
+      const input = inspect(request);
+      assert.equal(input.observation.self.id, monitor);
+      assert.deepEqual(input.heard, oldLines);
+      assert.deepEqual(input.observation.provisionalDialogue, [{ speaker: actor, text: nextReply }]);
+      return reply("我来确认截止时间。");
+    }]);
+    await resumed.speak(followUp, participants);
+    assert.equal(utterances(resumed).filter(line => line.speaker === null && line.text === prompt).length, 1);
+    assert.equal(utterances(resumed).filter(line => line.speaker === null && line.text === followUp).length, 1);
+    assert.equal(resumed.host.history().some(event => JSON.stringify(event.payload).includes(failedDraft)), false);
+
+    await resumed.explicit({ id: "navigation.move", args: { destination: "图书馆" } });
+    await resumed.explicit({ id: "time.continue", args: {} });
+    faux.setResponses([request => {
+      const input = inspect(request);
+      assert.equal(input.observation.self.id, outsider);
+      assert.deepEqual(input.heard, []);
+      assert.equal(input.observation.provisionalDialogue, undefined);
+      const sent = String(request.messages[0].content);
+      for (const text of [prompt, firstReply, secondReply, followUp]) assert.ok(!sent.includes(text));
+      return reply("需要找什么书？");
+    }]);
+    await resumed.speak("你好，请问今天几点关门？", [outsider]);
+  } finally { await resumed.close(); }
 });

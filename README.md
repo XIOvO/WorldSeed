@@ -86,7 +86,7 @@ GM 通过 `withGm(profile, providers)` 显式装配机会服务，`gmCampus` 提
 
 `scheduledCampus(profile)` 为已经启用活动时钟与声明式行动的原创校园组合接入独立 NPC 路线和固定通知。玩家可以在教室等待，班长会独立出发前往图书馆，读书会按配置开放。固定日程记录在已提交的世界历史中，`at` 表示节点的预定逻辑时间。[日程验证](tests/schedule.test.ts) · [ADR-020](ADR-020-campus-schedule.md)
 
-`previewAdditiveSaveUpgrade(path, source, target)` 提供关服后可选插件加装的只读预检。它核对原存档清单并验证目标组合能否装配。实际迁移写入见待批准的 [ADR-021](ADR-021-additive-offline-save-upgrade.md)。
+关闭存档后可用 `previewAdditiveSaveUpgrade(path, source, target)` 做只读预检，再调用 `upgradeAdditiveSave(sourcePath, destinationPath, source, target)` 生成加装插件后的副本。源档继续使用原组合。见 [ADR-021](ADR-021-additive-offline-save-upgrade.md)。
 
 使用按事件整理记忆的组合时，可通过 `withScheduledEvidence(withWorldSchedule(profile, config))` 启用 NPC 行程的逻辑日期归档。用 `withContinuousGroupDialogue(profile)` 可启用群聊回合内观察，之后调用 `openPlayerWorld` 启动所选组合。Profile 也可通过 `maintenance` 显式列出可信 Cordis 维护服务。独立组合及顺序见 [ADR-022](ADR-022-player-world-cooperation.md)。
 
@@ -101,6 +101,10 @@ GM 通过 `withGm(profile, providers)` 显式装配机会服务，`gmCampus` 提
 春物单节点试验由 `oregairuSchool(decision, interpreter, opening)` 独立装配，节点出处、改编范围及三个开局见 [春物单节点资料](OREGAIRU_PRIMARY_EXCLUSION.md)。
 
 新档用 `unifiedCommissionCampus` 或 `unifiedOregairuSchool` 选择统一剧情状态。双状态旧档可用原组合继续打开，也可用 `upgradeStorySave(sourcePath, destinationPath, legacyProfile)` 生成新副本。见 [ADR-028](ADR-028-unified-story-state.md)。
+
+读书会可用 `flaggedCommissionCampus` 验证正式报名公告触发委托。用 `flaggedCommissionMemoryCampus` 选配事件归档、日记与 CIF，`scheduledCommissionMemoryCampus` 加入跨午夜日程，`continuousCommissionMemoryCampus` 启用回合内接话。
+
+原创校园可用 `characterActivationCampus(decision, interpreter, generator, reviewer, auditor)` 装配并由 `openPlayerWorld` 启动。选择「旧识」或「初次见面」后，首次与同桌交谈会初始化本局 CIF。第六个参数可替换候选生成器。见 [ADR-029](ADR-029-character-first-activation.md)。
 
 需要类型化 Flag 和组合触发时，世界可选择 `withStoryFlags(profile, definitions, bindings)` 和 `withStoryRules(profile, nodes, rules)`。配置支持事件到 Flag 的映射、AND / OR / NOT、开局与命名时间锚点，以及所属领域提供的当前观测。接线和跨时段语义见 [ADR-026](ADR-026-typed-flags-and-story-conditions.md)。
 

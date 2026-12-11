@@ -12,10 +12,16 @@ import { COGNITION_RETRIEVAL_V1, type CognitionRetrievalV1, type CognitionDocume
 import {EVIDENCE_V2,type EventEvidenceV2} from "../../sdk/services/evidence-events.ts";
 import {COGNITION_CHECK_V4,COGNITION_REVIEW_V4,IDENTITY_AUDIT_V3,EVIDENCE_QUOTES_V1,type EvidenceQuotesV1,type EventCognitionCheck,type EventReviewEvidence} from "../../sdk/services/event-consumers.ts";
 
+import {
+  ACTIVATION_MATERIALS_V1, CIF_ACTIVATION_V1, CIF_INITIALIZE,
+  type ActivationMaterialsV1, type CifActivationV1,
+} from "../../sdk/services/character-activation.ts";
+import { activationBrief, initializedActor } from "./activation.ts";
+
 type AuditedImpact = Impact & { sequence: number; version: number; weight: number; effective: number; day: number };
 type Tracking = CheckLedger & { targetId: string; impacts: AuditedImpact[]; revisions: { version: number; text: string; check: number; day: number; ledger: CheckLedger; audit?: IdentityAudit | JointAudit }[]; identityAudits?: { day: number; audit: IdentityAudit | JointAudit }[] };
-type EvolvingActor = Actor & { nextDay: number; tracking: Tracking[] };
-type State = { schemaVersion: 2 | 3 | 4 | 5; actors: EvolvingActor[] };
+type EvolvingActor = Actor & { nextDay: number; tracking: Tracking[]; activatedAt?: string };
+type State = { schemaVersion: 2 | 3 | 4 | 5 | 6; actors: EvolvingActor[] };
 type ReviewEvidence=EvidenceRecord|EventReviewEvidence;
 type AnyEligible=Omit<EligibleRevision,"evidence">&{evidence:ReviewEvidence[]};
 type AnyIdentityEligible=Omit<IdentityEligible,"evidence">&{evidence:ReviewEvidence[]};
@@ -29,12 +35,22 @@ const newTracking = (targetId: string): Tracking => ({ targetId, groups: {}, sup
 const asJson = (v: unknown) => v as Json;
 
 /** Alternative version of the same cognition owner, never a second truth store. */
-function buildEvolvingCif(identityEnabled: boolean, batchEnabled = false, boundedProjection = false,events=false): PluginModule { return {
-  id: "character-cif", version: events?"6.0.0":boundedProjection ? "5.0.0" : batchEnabled ? "4.0.0" : identityEnabled ? "3.0.0" : "2.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, events?EVIDENCE_V2:EVIDENCE_V1, DAY_CLOCK_V1, ...(events?[EVIDENCE_QUOTES_V1,COGNITION_MATH_V1,COGNITION_REVIEW_V4,IDENTITY_AUDIT_V3]:batchEnabled ? [COGNITION_MATH_V1, COGNITION_REVIEW_V3, IDENTITY_AUDIT_V2] : identityEnabled ? [COGNITION_REVIEW_V2, IDENTITY_AUDIT_V1] : []), ...(boundedProjection ? [COGNITION_RETRIEVAL_V1] : [])], provides: [COGNITION_SOURCE, events?COGNITION_CHECK_V4:batchEnabled ? COGNITION_CHECK_V3 : identityEnabled ? COGNITION_CHECK_V2 : COGNITION_CHECK_V1],
+function buildEvolvingCif(identityEnabled: boolean, batchEnabled = false, boundedProjection = false,events=false, activationEnabled = false): PluginModule { return {
+  id: "character-cif", version: activationEnabled ? "7.0.0" : events?"6.0.0":boundedProjection ? "5.0.0" : batchEnabled ? "4.0.0" : identityEnabled ? "3.0.0" : "2.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, events?EVIDENCE_V2:EVIDENCE_V1, DAY_CLOCK_V1, ...(events?[EVIDENCE_QUOTES_V1,COGNITION_MATH_V1,COGNITION_REVIEW_V4,IDENTITY_AUDIT_V3]:batchEnabled ? [COGNITION_MATH_V1, COGNITION_REVIEW_V3, IDENTITY_AUDIT_V2] : identityEnabled ? [COGNITION_REVIEW_V2, IDENTITY_AUDIT_V1] : []), ...(boundedProjection ? [COGNITION_RETRIEVAL_V1] : []), ...(activationEnabled ? [ACTIVATION_MATERIALS_V1] : [])], provides: [COGNITION_SOURCE, ...(activationEnabled ? [CIF_ACTIVATION_V1] : []), events?COGNITION_CHECK_V4:batchEnabled ? COGNITION_CHECK_V3 : identityEnabled ? COGNITION_CHECK_V2 : COGNITION_CHECK_V1],
   apply(ctx, config) {
     const c = object(config), initial = parseActors(c.actors);
+    const deferred = new Map<string, Actor>();
+    if (activationEnabled) {
+      const ids = c.deferredActors;
+      if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length) return invalid();
+      for (const id of ids) {
+        const base = initial.find(a => a.actorId === id);
+        if (!base) return invalid();
+        deferred.set(base.actorId, base);
+      }
+    }
     const retrieval = boundedProjection ? ctx.get(COGNITION_RETRIEVAL_V1) as CognitionRetrievalV1 : undefined;
-    const schemaVersion = events?5:batchEnabled ? 4 : identityEnabled ? 3 : 2, readState = (v: Json) => state(v, schemaVersion);
+    const schemaVersion = activationEnabled ? 6 : events?5:batchEnabled ? 4 : identityEnabled ? 3 : 2, readState = (v: Json) => state(v, schemaVersion);
     const limit = batchEnabled ? c.maxIdentityRevisions ?? 3 : 1;
     if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 3) throw Error("identity_batch_limit_invalid");
     const math = batchEnabled ? ctx.get(COGNITION_MATH_V1) as CognitionMathV1 : { weight: (m: number, q: number, n: number) => 100 * m * q * n, saturated, net: (s: number, o: number) => o - s };
@@ -92,7 +108,20 @@ function buildEvolvingCif(identityEnabled: boolean, batchEnabled = false, bounde
       targetId: t.targetId, version: r.version + 1, day: r.day, before: r.text, after: t.revisions[i + 1]?.text ?? a.entries.find(e => e.id === t.targetId)!.text,
       evidenceIds: [...new Set(t.impacts.filter(x => x.version === r.version && x.effective > 0).map(x => x.evidenceId))],
     }))).filter(r => r.day < day).sort((a, b) => b.day - a.day || a.targetId.localeCompare(b.targetId, "en")).slice(0, 16);
-    const domain = domainRegistry(ctx).register({ namespace: "cognition", initial: asJson({ schemaVersion, actors: initial.map(a => ({ ...a, nextDay: 1, tracking: a.entries.filter(e => policies.has(key(a.actorId, e.id))).map(e => newTracking(e.id)) })) }), commands: {}, reducers: {
+    const track = (a: Actor): EvolvingActor => ({
+      ...a, nextDay: 1, tracking: a.entries.filter(e => policies.has(key(a.actorId, e.id))).map(e => newTracking(e.id)),
+    });
+    const domain = domainRegistry(ctx).register({
+      namespace: "cognition",
+      initial: asJson({ schemaVersion, actors: initial.filter(a => !deferred.has(a.actorId)).map(track) }),
+      commands: {}, reducers: {
+      ...(activationEnabled ? {
+        "cognition.initialized": (s: Json, p: Json) => {
+          const previous = readState(s), next = object(p).actor as unknown as EvolvingActor;
+          if (previous.actors.some(a => a.actorId === next.actorId)) throw Error("cif_already_initialized");
+          return asJson({ ...previous, actors: [...previous.actors, next] });
+        },
+      } : {}),
       "cognition.reviewed": (s, p) => {
         const prev = readState(s), next = object(p).actor as unknown as EvolvingActor, a = actor(prev, next.actorId);
         if (next.nextDay !== a.nextDay + 1) throw Error("cognition_day_stale");
@@ -100,6 +129,30 @@ function buildEvolvingCif(identityEnabled: boolean, batchEnabled = false, bounde
       },
     } });
     ctx.effect(() => domain.dispose);
+    if (activationEnabled) {
+      const materials = ctx.get(ACTIVATION_MATERIALS_V1) as ActivationMaterialsV1;
+      const briefFor = (s: State, actorId: string) => {
+        const base = deferred.get(actorId);
+        if (!base) throw Error("cif_actor_unmanaged");
+        if (s.actors.some(a => a.actorId === actorId)) throw Error("cif_already_initialized");
+        return { base, brief: activationBrief(base, materials) };
+      };
+      const release = (ctx.get(PREPARED_REGISTRY) as PreparedRegistry).register(CIF_INITIALIZE, (s, input, draft) => {
+        const request = object(input);
+        if (Object.keys(request).length !== 1 || typeof request.actorId !== "string") return invalid();
+        const { base, brief } = briefFor(readState(s), request.actorId);
+        const next = { ...track(initializedActor(base, brief, draft)), activatedAt: brief.at };
+        return [{ type: "cognition.initialized", payload: asJson({ actor: next }) }];
+      });
+      ctx.effect(() => release);
+      ctx.provide(CIF_ACTIVATION_V1, {
+        status(id) {
+          if (!deferred.has(id)) return "unmanaged";
+          return readState(domain.read()).actors.some(a => a.actorId === id) ? "ready" : "pending";
+        },
+        brief(id) { return briefFor(readState(domain.read()), id).brief; },
+      } satisfies CifActivationV1);
+    }
     const dayEvidence = (a: EvolvingActor, r: CheckRequest): ReviewEvidence[] => {
       if (r.actorId !== a.actorId || r.day !== a.nextDay || r.day >= clock.day() || !Array.isArray(r.evidenceIds) || r.evidenceIds.length > 4096 || new Set(r.evidenceIds).size !== r.evidenceIds.length) throw Error("cognition_day_stale");
       const available = new Map(readOwned(a.actorId).filter(e=>!("audience" in e)||e.time?.day===r.day).map(e => [e.id, e]));
@@ -250,7 +303,9 @@ function buildEvolvingCif(identityEnabled: boolean, batchEnabled = false, bounde
     else ctx.provide(COGNITION_CHECK_V1, service as CognitionCheckV1);
     ctx.provide(COGNITION_SOURCE, { read(q) {
       if (q.scope !== "actor" || !q.visibleCharacterIds.includes(q.actorId)) throw Error("cif_actor_unavailable");
-      const a = actor(readState(domain.read()), q.actorId);
+      const snapshot = readState(domain.read());
+      if (deferred.has(q.actorId) && !snapshot.actors.some(a => a.actorId === q.actorId)) return [];
+      const a = actor(snapshot, q.actorId);
       if (!retrieval) return a.entries.map(e => fragment(a.actorId, e));
       const identity = a.entries.filter(e => e.kind === "identity");
       const documents: CognitionDocument[] = a.entries.flatMap(e => e.kind === "identity" ? [] : [{ id: e.id, kind: e.kind, text: e.text, ...(e.kind === "social" ? { targetId: e.targetId } : {}) }]);
@@ -267,3 +322,4 @@ export const identityCif = buildEvolvingCif(true);
 export const batchIdentityCif = buildEvolvingCif(true, true);
 export const boundedIdentityCif = buildEvolvingCif(true, true, true);
 export const eventIdentityCif = buildEvolvingCif(true,true,true,true);
+export const activationEventCif = buildEvolvingCif(true, true, true, true, true);
