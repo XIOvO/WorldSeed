@@ -4,6 +4,7 @@ import { LOCATION_V1, type LocationV1 } from "../../sdk/services/location.ts";
 import { parseStoryTime } from "../../sdk/services/story.ts";
 import { STORY_LIFECYCLE_V1, STORY_OFFER_READY, type StoryLifecycleV1 } from "../../sdk/services/story-lifecycle.ts";
 import { WORLD_CLOCK_V1, type WorldClockV1 } from "../../sdk/services/world-clock.ts";
+import { UNIFIED_STORY_OFFER_READY } from "../../sdk/services/unified-story.ts";
 import { OPEN_SCHOOL_SUPPORT } from "./index.ts";
 
 export const SCHOOL_SUPPORT_OPPORTUNITY = "world.opportunity.school-support.v1";
@@ -18,7 +19,7 @@ export const schoolSupportOpportunity: PluginModule = {
     const location = ctx.get(LOCATION_V1) as LocationV1;
     story.status(node);
     ctx.provide(SCHOOL_SUPPORT_OPPORTUNITY, {
-      eventTypes: [STORY_OFFER_READY], command: OPEN_SCHOOL_SUPPORT,
+      eventTypes: [STORY_OFFER_READY, UNIFIED_STORY_OFFER_READY], command: OPEN_SCHOOL_SUPPORT,
       collect({ event, now }) {
         const { id, deadline } = object(event.payload);
         if (id !== node) return [];

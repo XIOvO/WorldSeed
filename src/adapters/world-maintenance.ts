@@ -8,15 +8,23 @@ import {
 import { reviewCognition } from "./cognition.ts";
 import { consolidateDailyMemory } from "./daily-memory.ts";
 import { catchUpEvidence, type EvidenceSync } from "./evidence.ts";
-import { runGm } from "./gm.ts";
+import { hasUnprocessedGmSources, runGm } from "./gm.ts";
 import { runSchedule } from "./schedule.ts";
 import { runStory } from "./story.ts";
-import { runStoryFlags } from "./story-flags.ts";
+import { hasUnprocessedFlagSources, runStoryFlags } from "./story-flags.ts";
 import { runStoryLifecycle } from "./story-lifecycle.ts";
 import { WORLD_SCHEDULE_V1, type WorldScheduleV1 } from "../sdk/services/schedule.ts";
 import { STORY_V1, type StoryV1 } from "../sdk/services/story.ts";
+import { STORY_FLAGS_V1, type StoryFlagsV1 } from "../sdk/services/story-rules.ts";
+import { GM_QUEUE_V1, type GmQueueV1 } from "../sdk/services/gm-queue.ts";
 
 const dayPassLimit = 4;
+type BatchReport = ReturnType<typeof runStory>;
+
+function combineBatches(before: BatchReport, after: BatchReport): BatchReport {
+  if (!before || !after) return after ?? before;
+  return { ...after, processed: before.processed + after.processed };
+}
 
 type Host = Awaited<ReturnType<typeof boot>>;
 type MaintenanceService = { name: WorldMaintenanceServiceName; service: WorldMaintenanceService };
@@ -53,6 +61,8 @@ export function createWorldMaintenance(host: Host, names: readonly WorldMaintena
   const memory = host.service<EventDailyMemory>(DAILY_MEMORY_V3);
   const cognition = host.service<EventCognitionCheck>(COGNITION_CHECK_V4);
   const deadlines = host.service<WorldScheduleV1>(WORLD_SCHEDULE_V1);
+  const flagSource = host.service<StoryFlagsV1>(STORY_FLAGS_V1);
+  const gmQueue = host.service<GmQueueV1>(GM_QUEUE_V1);
   if ((memory && (!clock || !host.service(DAILY_GENERATOR_V3))) || (cognition && !memory)) {
     throw Error("player_world_memory_dependencies_missing");
   }
@@ -60,15 +70,27 @@ export function createWorldMaintenance(host: Host, names: readonly WorldMaintena
   const memoryDue = (day: number) => memory?.actors().some(actor => memory.nextDay(actor) < day) ?? false;
   const cognitionDue = (day: number) => cognition?.actors().some(actor => cognition.nextDay(actor) < day) ?? false;
 
+  function runStoryPass(signal: AbortSignal) {
+    const flags = runStoryFlags(host, signal);
+    const ingest = flags?.pending ? null : runStoryLifecycle(host, signal, false);
+    const story = flags?.pending || ingest?.pending ? null : runStory(host, signal);
+    const offers = flags?.pending || ingest?.pending || story?.pending ? null
+      : runStoryLifecycle(host, signal, true, Boolean(story?.processed));
+    const lifecycle = offers ?? ingest;
+    return { flags, story, lifecycle, pending: Boolean(flags?.pending || story?.pending || lifecycle?.pending) };
+  }
+
   async function maintain(signal: AbortSignal) {
     const schedule = runSchedule(host, signal);
-    const flags = schedule?.pending ? null : runStoryFlags(host, signal);
-    const blocked = schedule?.pending || flags?.pending;
-    const lifecycleIngest = blocked ? null : runStoryLifecycle(host, signal, false);
-    const story = blocked || lifecycleIngest?.pending ? null : runStory(host, signal);
-    const lifecycleOffers = blocked || lifecycleIngest?.pending || story?.pending ? null : runStoryLifecycle(host, signal, true, Boolean(story?.processed));
-    const gm = blocked || lifecycleIngest?.pending || story?.pending || lifecycleOffers?.pending ? null : await runGm(host, signal);
-    const lifecycle = (gm?.completed ? runStoryLifecycle(host, signal, false) : null) ?? lifecycleOffers ?? lifecycleIngest;
+    const before = schedule?.pending ? null : runStoryPass(signal);
+    const gm = before && !before.pending ? await runGm(host, signal) : null;
+    // Only projections run here. Newly opened opportunities use the next GM dispatch budget.
+    const flagsMayHaveSources = Boolean(flagSource && (gm || before?.story?.processed || before?.lifecycle));
+    const needsProjection = before && !before.pending && (Boolean(gm?.completed) || flagsMayHaveSources);
+    const after = needsProjection ? runStoryPass(signal) : null;
+    const flags = combineBatches(before?.flags ?? null, after?.flags ?? null);
+    const story = combineBatches(before?.story ?? null, after?.story ?? null);
+    const lifecycle = after?.lifecycle ?? before?.lifecycle;
     const extensions = schedule?.pending ? [] : await runMaintenanceServices(services, signal);
     let evidence: EvidenceSync | null = null;
     const daily: Awaited<ReturnType<typeof consolidateDailyMemory>> = { processed: 0, recorded: 0, failures: [] };
@@ -101,6 +123,11 @@ export function createWorldMaintenance(host: Host, names: readonly WorldMaintena
           } catch { errors.push("cognition"); }
         }
         if (!progress || errors.length || evidence?.failure || daily.failures.length || review.failures.length) break;
+      }
+      if (after && (flags || gm)) {
+        const history = host.history();
+        if (flags && flagSource && !flags.pending) flags.pending = hasUnprocessedFlagSources(flagSource, history);
+        if (gm && gmQueue && !gm.pending) gm.pending = hasUnprocessedGmSources(gmQueue, history);
       }
       const followupsDue = lifecycle && host.service<StoryV1>(STORY_V1)?.nextBatch() != null;
       pending = signal.aborted || schedule?.pending === true || flags?.pending === true || story?.pending === true || lifecycle?.pending === true || followupsDue === true || gm?.pending === true || extensions.some(step => step.pending) || evidence === null || evidence.remaining > 0 || memoryDue(day) || cognitionDue(day);

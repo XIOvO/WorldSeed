@@ -12,13 +12,22 @@ const sourceLimit = 24;
 const dispatchBudget = { foreground: 1, background: 4 };
 const identity = (op: ScheduledOpportunity) => ({ source: op.source, provider: op.provider, id: op.id });
 const jobId = (op: ScheduledOpportunity) => createHash("sha256").update(JSON.stringify(identity(op))).digest("hex");
+type HistoryEvent = ReturnType<GmHost["history"]>[number];
+const isGmSource = (gm: GmQueueV1, event: HistoryEvent) => gm.handles(event.type) && !event.commandId.startsWith(effectPrefix);
+
+export function hasUnprocessedGmSources(gm: GmQueueV1, history: readonly HistoryEvent[]) {
+  const cursor = gm.cursor();
+  for (let index = history.length - 1; index >= 0 && history[index].sequence > cursor; index--) {
+    if (isGmSource(gm, history[index])) return true;
+  }
+  return false;
+}
 
 export async function runGm(host: GmHost, signal: AbortSignal) {
   if (signal.aborted) return null;
   const gm = host.service<GmQueueV1>(GM_QUEUE_V1);
   if (!gm) return null;
   const result = { completed: 0, declined: 0, expired: 0, pending: false, failure: false };
-  const relevant = (event: ReturnType<GmHost["history"]>[number]) => gm.handles(event.type) && !event.commandId.startsWith(effectPrefix);
 
   function finish(op: ScheduledOpportunity, outcome: "completed" | "declined" | "expired"): Command {
     return { id: `gm:finish:${jobId(op)}`, type: "gm.finish", payload: { ...identity(op), outcome } };
@@ -49,7 +58,7 @@ export async function runGm(host: GmHost, signal: AbortSignal) {
 
   try {
     const history = host.history(), cursor = gm.cursor();
-    const remaining = history.map((event, index) => ({ event, index })).filter(({ event }) => event.sequence > cursor && relevant(event));
+    const remaining = history.map((event, index) => ({ event, index })).filter(({ event }) => event.sequence > cursor && isGmSource(gm, event));
     if (!remaining.length && !gm.queued().length) return result;
     const eventTime = host.service<EventTimeV1>(EVENT_TIME_V1);
     if (!eventTime) throw Error("gm_event_time_missing");

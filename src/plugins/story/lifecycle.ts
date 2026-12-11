@@ -5,62 +5,25 @@ import {
   type StoryLifecycleState, type StoryLifecycleV1,
 } from "../../sdk/services/story-lifecycle.ts";
 import type { StoryConditionV1 } from "../../sdk/services/story-rules.ts";
+import { STORY_LIFECYCLE_LOOKUP_V1, type StoryLifecycleLookupV1 } from "../../sdk/services/story-node-view.ts";
 import { WORLD_CLOCK_V1, type WorldClockV1 } from "../../sdk/services/world-clock.ts";
-import { identifier } from "./catalog.ts";
+import { compileLifecycle } from "./lifecycle-config.ts";
 
 type State = { cursor: number; nodes: Record<string, StoryLifecycleState> };
 const pending = (): StoryLifecycleState => ({ phase: "pending", attempt: 0 });
 const terminal = (state: StoryLifecycleState) => ["resolved", "invalidated", "expired", "historical"].includes(state.phase);
 const storyEvents = new Set(["story.triggered", "story.expired", "story.historical"]);
-const effects = ["activate", "wait", "defer", "resolve", "invalidate"];
 
 export function storyLifecycle(readiness: string): PluginModule {
   return {
-    id: "story-lifecycle", version: "1.0.0", inject: [DOMAIN_REGISTRY, WORLD_CLOCK_V1, readiness], provides: [STORY_LIFECYCLE_V1, STORY_OUTCOMES_V1],
+    id: "story-lifecycle", version: "1.0.0", inject: [DOMAIN_REGISTRY, WORLD_CLOCK_V1, readiness],
+    provides: [STORY_LIFECYCLE_V1, STORY_OUTCOMES_V1, STORY_LIFECYCLE_LOOKUP_V1],
     apply(ctx, config) {
       const clock = ctx.get(WORLD_CLOCK_V1) as WorldClockV1;
       const condition = ctx.get(readiness) as StoryConditionV1;
-      const settings = object(config);
-      if (settings.readiness !== readiness || typeof condition?.matches !== "function" ||
-          !Array.isArray(settings.nodes) || !settings.nodes.length || settings.nodes.length > 256) throw Error("story_lifecycle_config_invalid");
-      const definitions = new Map(settings.nodes.map(value => {
-        const row = object(value), id = identifier(row.id), deadline = parseStoryTime(string(row.deadline));
-        if (typeof row.attempts !== "number" || !Number.isInteger(row.attempts) || row.attempts < 1 || row.attempts > 8 ||
-            !Array.isArray(row.effects) || row.effects.length > 32) throw Error("story_lifecycle_config_invalid");
-        const rules = row.effects.map(value => {
-          const rule = object(value), event = string(rule.event), effect = string(rule.effect);
-          if (!/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(event) || /^(story|story-life|gm|flags)\./.test(event) ||
-              !effects.includes(effect)) throw Error("story_lifecycle_config_invalid");
-          const entity = identifier(rule.entity);
-          const results = rule.results === undefined ? {} : object(rule.results);
-          for (const [key, summary] of Object.entries(results)) {
-            identifier(key);
-            if (string(summary).length > 400) throw Error("story_lifecycle_config_invalid");
-          }
-          if ((effect === "resolve" || effect === "invalidate") && !Object.keys(results).length) throw Error("story_lifecycle_config_invalid");
-          return { event, effect, entity, results };
-        });
-        if (new Set(rules.map(rule => `${rule.event}:${rule.entity}`)).size !== rules.length) throw Error("story_lifecycle_config_invalid");
-        return [id, { id, deadline, attempts: row.attempts, conditionId: identifier(row.condition), rules }] as const;
-      }));
-      if (definitions.size !== settings.nodes.length) throw Error("story_lifecycle_config_invalid");
-      const bound = [...definitions.values()].flatMap(row => row.rules.map(rule => ({ row, rule })));
-      const bindings = new Map<string, typeof bound>();
-      for (const binding of bound) {
-        const group = bindings.get(binding.rule.event);
-        if (group) group.push(binding);
-        else bindings.set(binding.rule.event, [binding]);
-      }
+      if (typeof condition?.matches !== "function") throw Error("story_lifecycle_config_invalid");
+      const { definitions, bindings, outcomes } = compileLifecycle(readiness, config);
       const handles = new Set([...storyEvents, ...bindings.keys()]);
-      const outcomes = new Map<string, { id: string; key: string }>();
-      for (const { row, rule } of bound) {
-        for (const key of Object.keys(rule.results)) {
-          const ref = identifier(`${row.id}-${key}`);
-          const previous = outcomes.get(ref);
-          if (previous && (previous.id !== row.id || previous.key !== key)) throw Error("story_lifecycle_config_invalid");
-          outcomes.set(ref, { id: row.id, key });
-        }
-      }
       const now = () => { const { date, time } = clock.view(); return `${date}T${time}`; };
       const stamp = (point: number) => new Date(point).toISOString().slice(0, 19);
       function stateFor(state: State, id: string) { return Object.hasOwn(state.nodes, id) ? state.nodes[id] : pending(); }
@@ -154,10 +117,15 @@ export function storyLifecycle(readiness: string): PluginModule {
         return { cursor: state.cursor, nodes: { ...state.nodes, [String(id)]: progress } } as unknown as Json;
       }
       ctx.effect(() => domain.dispose);
+      function find(id: string) {
+        return definitions.has(id) ? stateFor(domain.read() as unknown as State, id) : null;
+      }
+      ctx.provide(STORY_LIFECYCLE_LOOKUP_V1, { find } satisfies StoryLifecycleLookupV1);
       ctx.provide(STORY_LIFECYCLE_V1, {
         status(id) {
-          if (!definitions.has(id)) throw Error("story_lifecycle_node_unknown");
-          return stateFor(domain.read() as unknown as State, id);
+          const state = find(id);
+          if (!state) throw Error("story_lifecycle_node_unknown");
+          return state;
         },
         cursor() { return (domain.read() as unknown as State).cursor; },
         handles: type => handles.has(type),

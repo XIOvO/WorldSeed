@@ -100,6 +100,8 @@ GM 通过 `withGm(profile, providers)` 显式装配机会服务，`gmCampus` 提
 
 春物单节点试验由 `oregairuSchool(decision, interpreter, opening)` 独立装配，节点出处、改编范围及三个开局见 [春物单节点资料](OREGAIRU_PRIMARY_EXCLUSION.md)。
 
+新档用 `unifiedCommissionCampus` 或 `unifiedOregairuSchool` 选择统一剧情状态。双状态旧档可用原组合继续打开，也可用 `upgradeStorySave(sourcePath, destinationPath, legacyProfile)` 生成新副本。见 [ADR-028](ADR-028-unified-story-state.md)。
+
 需要类型化 Flag 和组合触发时，世界可选择 `withStoryFlags(profile, definitions, bindings)` 和 `withStoryRules(profile, nodes, rules)`。配置支持事件到 Flag 的映射、AND / OR / NOT、开局与命名时间锚点，以及所属领域提供的当前观测。接线和跨时段语义见 [ADR-026](ADR-026-typed-flags-and-story-conditions.md)。
 
 2026-12-06 R3.4.2：新增独立 `memoryCampus(decision,generator)`，`piMemoryGenerator(binding)` 使用同一 Pi JSON 调用及有限重试。可信应用 `openMemoryWorld` / `runMemoryTurn` 批量整理，`consolidateMemory(host,true)` 显式结束短窗口；角色候选经原始证据/引文校验与 prepared 提交，失败原事实不丢。48/48 本地测试通过，未接真实 API、自动场景生命周期或检索。

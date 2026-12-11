@@ -14,7 +14,7 @@ import { withGm } from "./gm-campus.ts";
 import { campusOpeningConfig, withWorldOpening } from "./opening-world.ts";
 import { withWorldSchedule } from "./scheduled-campus.ts";
 import { groupSettledWorld } from "./settled-campus.ts";
-import { withWorldStory } from "./story-world.ts";
+import { withUnifiedStory, withWorldStory } from "./story-world.ts";
 
 type Entry = WorldProfile["plugins"][number];
 const day = "2025-04-08";
@@ -28,6 +28,10 @@ export function commissionCampus(decision: Entry, interpreter: Entry): WorldProf
 
 export function lifecycleCommissionCampus(decision: Entry, interpreter: Entry, id = node): WorldProfile {
   return createCampus(decision, interpreter, { id, closes: "2025-04-10T16:00:00", retryAt: "2025-04-09T09:10:00" });
+}
+
+export function unifiedCommissionCampus(decision: Entry, interpreter: Entry, id = node): WorldProfile {
+  return withUnifiedStory(lifecycleCommissionCampus(decision, interpreter, id));
 }
 
 function createCampus(decision: Entry, interpreter: Entry, lifecycle?: { id: string; closes: string; retryAt: string }): WorldProfile {

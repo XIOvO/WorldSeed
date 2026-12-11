@@ -1,4 +1,4 @@
-import type { Json, WorldProfile } from "../sdk/index.ts";
+import { object, string, type Json, type WorldProfile } from "../sdk/index.ts";
 import type { StoryFactsServiceName, StoryNode } from "../sdk/services/story.ts";
 import { OPENING_STORY_FACTS, openingStoryFacts } from "../plugins/opening/story-facts.ts";
 import { storyPlugin } from "../plugins/story/index.ts";
@@ -30,6 +30,19 @@ export function withStoryRules<T extends WorldProfile>(
 ): Omit<T, keyof WorldProfile> & WorldProfile {
   const config = structuredClone({ nodes, factServices: [...facts], rules }) as unknown as Json;
   return { ...base, id: `${base.id}-story-rules`, plugins: [...base.plugins, { module: storyPlugin(facts, rules), config }] };
+}
+
+/** Cold successor of a profile with the separate Story and Lifecycle owners. */
+export function withUnifiedStory<T extends WorldProfile>(base: T): Omit<T, keyof WorldProfile> & WorldProfile {
+  const owner = base.plugins.find(entry => entry.module.id === "story");
+  const oldLifecycle = base.plugins.find(entry => entry.module.id === "story-lifecycle");
+  if (!owner || !oldLifecycle) throw Error("unified_story_profile_invalid");
+  const settings = object(owner.config), readiness = string(object(oldLifecycle.config).readiness);
+  const facts = settings.factServices as StoryFactsServiceName[];
+  const rules = settings.rules as StoryRules | undefined;
+  return { ...base, id: `${base.id}-unified-story`, plugins: base.plugins.filter(entry => entry !== oldLifecycle).map(entry =>
+    entry === owner ? { module: storyPlugin(facts, rules, readiness), config: { ...settings, lifecycle: oldLifecycle.config } } : entry,
+  ) };
 }
 
 export const campusStoryNodes: readonly StoryNode[] = [

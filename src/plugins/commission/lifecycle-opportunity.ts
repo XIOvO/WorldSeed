@@ -5,6 +5,7 @@ import { parseStoryTime } from "../../sdk/services/story.ts";
 import { STORY_LIFECYCLE_V1, STORY_OFFER_READY, type StoryLifecycleV1 } from "../../sdk/services/story-lifecycle.ts";
 import { DECISION_V1, validateChoice, type ActionDescriptor, type DecisionV1 } from "../../sdk/services/turn.ts";
 import { WORLD_CLOCK_V1, type WorldClockV1 } from "../../sdk/services/world-clock.ts";
+import { UNIFIED_STORY_OFFER_READY } from "../../sdk/services/unified-story.ts";
 
 const choices: ActionDescriptor[] = [
   { id: "commission.propose.v1", description: "Ask the club for help now.", fields: [{ name: "text", description: "Request to the member", maxLength: 400 }] },
@@ -31,7 +32,7 @@ export const lifecycleCommissionOpportunity: PluginModule = {
     }
     story.status(node);
     ctx.provide(COMMISSION_OPPORTUNITY_V1, {
-      eventTypes: [STORY_OFFER_READY], command: COMMISSION_RESOLVE,
+      eventTypes: [STORY_OFFER_READY, UNIFIED_STORY_OFFER_READY], command: COMMISSION_RESOLVE,
       collect({ event, now }) {
         const { id, progress, deadline } = object(event.payload);
         if (id !== node) return [];

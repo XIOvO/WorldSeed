@@ -92,6 +92,7 @@ export function conditionCompiler(
         };
       }
       if (keys.length === 2 && Object.hasOwn(row, "node") && Object.hasOwn(row, "phase")) {
+        // This tests Story's timeline. Use an outcome fact for actual lifecycle settlement.
         const id = identifier(row.node), phase = row.phase;
         if (typeof phase !== "string" || !phases.has(phase)) return invalid();
         nodes.add(id);

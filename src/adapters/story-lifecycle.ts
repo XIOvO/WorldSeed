@@ -1,5 +1,6 @@
 import type { boot } from "../host/boot.ts";
 import { STORY_LIFECYCLE_INGEST, STORY_LIFECYCLE_TICK, STORY_LIFECYCLE_V1, type StoryLifecycleV1 } from "../sdk/services/story-lifecycle.ts";
+import { UNIFIED_STORY_INGEST, UNIFIED_STORY_TICK, UNIFIED_STORY_V1 } from "../sdk/services/unified-story.ts";
 
 const batchSize = 32;
 type Host = Awaited<ReturnType<typeof boot>>;
@@ -8,6 +9,8 @@ export function runStoryLifecycle(host: Host, signal: AbortSignal, issueOffers: 
   if (signal.aborted) return null;
   const story = host.service<StoryLifecycleV1>(STORY_LIFECYCLE_V1);
   if (!story) return null;
+  const unified = Boolean(host.service(UNIFIED_STORY_V1));
+  const prefix = unified ? "unified-story" : "story-life";
   try {
     if (!scanSources && (!issueOffers || !story.due())) return { pending: false, failure: false };
     const history = host.history();
@@ -22,7 +25,7 @@ export function runStoryLifecycle(host: Host, signal: AbortSignal, issueOffers: 
       }
     }
     if (batch.length) {
-      const receipt = host.execute({ id: `story-life:ingest:${batch.at(-1)!.sequence}`, type: STORY_LIFECYCLE_INGEST, payload: batch });
+      const receipt = host.execute({ id: `${prefix}:ingest:${batch.at(-1)!.sequence}`, type: unified ? UNIFIED_STORY_INGEST : STORY_LIFECYCLE_INGEST, payload: batch });
       revision = receipt.events.at(-1)!.sequence;
     }
     if (batch.length === batchSize) return { pending: true, failure: false };
@@ -31,7 +34,7 @@ export function runStoryLifecycle(host: Host, signal: AbortSignal, issueOffers: 
         const id = story.due();
         if (!id) return { pending: false, failure: false };
         signal.throwIfAborted();
-        const receipt = host.execute({ id: `story-life:tick:${id}:${revision}`, type: STORY_LIFECYCLE_TICK, payload: { id } });
+        const receipt = host.execute({ id: `${prefix}:tick:${id}:${revision}`, type: unified ? UNIFIED_STORY_TICK : STORY_LIFECYCLE_TICK, payload: { id } });
         revision = receipt.events.at(-1)!.sequence;
       }
     }

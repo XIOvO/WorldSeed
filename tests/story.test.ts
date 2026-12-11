@@ -203,6 +203,7 @@ test("story: only a committed, timely action fact qualifies; completion survives
     await wait(game, hour);
     await game.explicit({ id: "club.hand-in", args: {} });
     assert.equal(story(game).status("commission")!.phase, "completed");
+    assert.deepEqual(game.storyNode!("commission"), { id: "commission", eligibility: "completed", lifecycle: null });
   } finally { await game.close(); }
   const resumed = await openPlayerWorld(configured, path);
   try {

@@ -23,3 +23,9 @@
 跨开局实验以同一委托目录分别运行小学开局和高中开局。小学进入机会窗口后可按实际交付结果推进。高中开局有明确档案时，前史节点可启用依赖档案的后续节点，角色知情由开局授权提供。历史状态不派发当场机会，也不生成当场交付结果。窗口已过且缺少档案时，节点过期。三条路径使用 SQLite 重开验证。
 
 生命周期每次最多投影 32 条相关事件和 32 次到期处理，按事件类型索引绑定，投影记录只写本批有变化的节点。现有 History 接口读取完整日志，因此读取成本仍随存档增大。长档性能需要独立量化。
+
+## 节点查询与条件语义
+
+可信应用通过 `openPlayerWorld(...).storyNode(id)` 读取 `{ id, eligibility, lifecycle, outcome? }`。其中 `eligibility` 显示 Story 状态，旧值 `completed` 表示配置的 Story 完成事实已经满足。由 Lifecycle 管理的节点可以同时是 `eligibility: "triggered"` 和 `lifecycle: "resolved"`。未托管节点的 `lifecycle` 为 `null`。没有 Story 的组合省略查询函数，未知节点沿用 `story_node_unknown`。这是可信应用的内部视图，面向玩家输出需先过滤可见节点、结果和证据。
+
+配置里的 `{ node, phase }` 始终匹配 Story 状态。依赖实际结算结果的规则应引用结果事实，比如 `when: { fact: { service: "world.story-facts.outcomes.v1", id: "reading-list-request-paper-form-completed" } }`，或者在 `requires` 中使用同一个事实引用。事实自实际结算时间起生效。

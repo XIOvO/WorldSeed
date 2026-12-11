@@ -4,6 +4,7 @@ import type { DeclaredPlayerAction } from "../sdk/services/player-capability.ts"
 import type { WorldMaintenanceServiceName } from "../sdk/services/world-maintenance.ts";
 import { createDeclaredActionSession } from "./declared-player-action.ts";
 import { createOpeningSession } from "./opening.ts";
+import { createStoryNodeQuery } from "./story-node-view.ts";
 import { createWorldMaintenance } from "./world-maintenance.ts";
 
 type PlayerWorldProfile = WorldProfile & { readonly maintenance?: readonly WorldMaintenanceServiceName[] };
@@ -17,6 +18,7 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
     const maintenance = createWorldMaintenance(host, profile.maintenance);
     const session = createDeclaredActionSession(host);
     const opening = createOpeningSession(host);
+    const storyNode = createStoryNodeQuery(host);
     const lifetime = new AbortController();
     let busy = false;
     let closing: Promise<void> | undefined;
@@ -54,6 +56,7 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
 
     return {
       host,
+      storyNode,
       startup: opening && !opening.current() ? {
         evidence: null, memory: { processed: 0, recorded: 0, failures: [] },
         cognition: { processed: 0, revised: 0, failures: [] }, pending: true, errors: [],

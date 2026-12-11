@@ -19,7 +19,7 @@ import { withGm } from "./gm-campus.ts";
 import { withWorldOpening } from "./opening-world.ts";
 import { withWorldSchedule } from "./scheduled-campus.ts";
 import { groupSettledWorld } from "./settled-campus.ts";
-import { withWorldStory } from "./story-world.ts";
+import { withUnifiedStory, withWorldStory } from "./story-world.ts";
 
 type Entry = WorldProfile["plugins"][number];
 type Start = "primary" | "high-school-known" | "high-school-unconfirmed";
@@ -36,6 +36,10 @@ const teacherResult = "teacher-accepted";
 const actors = [student, teacher];
 const sources = [{ service: DIALOGUE_EVIDENCE_PROJECTOR, eventType: "talk.spoke" }];
 const capabilities = [SPEECH_CAPABILITY];
+
+export function unifiedOregairuSchool(decision: Entry, interpreter: Entry, opening: Start): WorldProfile {
+  return withUnifiedStory(oregairuSchool(decision, interpreter, opening));
+}
 
 const catalog: readonly StoryNode[] = [
   { id: node, opens: start, closes: deadline, history },
