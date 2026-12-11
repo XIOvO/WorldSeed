@@ -13,6 +13,8 @@
 - `DomainRegistry.register` 只允许启动阶段注册唯一 namespace；所有 command/reducer 的类型必须为该 namespace。候选只能由 Kernel 校验、排序及提交；插件不可制造事实 event ID、revision、receipt 或直接写 DB。`read()` 取得独立快照；状态 schema/迁移 owner 由后续 ADR 冻结。
 - 资源与订阅使用 `ctx.effect`，Cordis 负责释放，失败回滚；冷装配后更换 provider 必须关闭会话。首版不承诺同实例任意卸载或迁移。发布兼容包并不等于现有存档可直接使用新版；目前精确组合 pin 不符即拒绝。
 
+时钟、开局、Story / Flag、GM 队列和角色上下文的既有服务形状由 [SDK 契约回归](tests/sdk-contracts.test.ts) 独立记录。类型检查验证现有消费者和提供者仍可互用，运行时检查固定的服务、命令和事件名，并实测同 major 的冷装配替换。新增可选字段可沿用现有 major。已有调用方式若需变更，提供新 major 或兼容适配器，并保留旧基线。行为语义仍由各领域的运行回归验证。
+
 ## 现有接口
 
 | 服务 | 提供/消费 | 形状 |

@@ -1,4 +1,5 @@
 import { DOMAIN_REGISTRY, domainRegistry, type Json, type PluginModule } from "../../sdk/index.ts";
+import { OPENING_GRANTS_V1, type OpeningGrantsV1 } from "../../sdk/services/character-activation.ts";
 import type { ContextSourceV1 } from "../../sdk/services/context.ts";
 import {
   OPENING_CONFIRM, OPENING_CONTEXT_V1, OPENING_NAVIGATION_V1, OPENING_V1,
@@ -96,58 +97,71 @@ function readAnswers(form: OpeningForm, value: unknown): OpeningAnswers {
   return Object.fromEntries(pairs);
 }
 
-export const worldOpening: PluginModule = {
-  id: "world-opening", version: "1.0.0",
-  inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, OPENING_NAVIGATION_V1, WORLD_CLOCK_V1],
-  provides: [OPENING_V1, OPENING_CONTEXT_V1],
-  apply(ctx, config) {
-    const navigation = ctx.get(OPENING_NAVIGATION_V1) as OpeningNavigationV1;
-    const clock = ctx.get(WORLD_CLOCK_V1) as WorldClockV1;
-    const { form, starts } = parseConfig(config, navigation);
-    function startFor(answers: OpeningAnswers) {
-      const eligible = starts.filter(start => matches(answers, start.when));
-      if (eligible.length !== 1) throw Error(eligible.length ? "opening_start_ambiguous" : "opening_start_unavailable");
-      return eligible[0];
-    }
-    const domain = domainRegistry(ctx).register({
-      namespace: "opening", initial: null, commands: {},
-      reducers: { "opening.confirmed": (_current, payload) => payload },
-    });
-    ctx.effect(() => domain.dispose);
-    const preview: OpeningV1["preview"] = value => {
-      const answers = readAnswers(form, value);
-      return { answers, location: startFor(answers).location };
-    };
-    const current = () => domain.read() as OpeningRecord | null;
-    const unregister = (ctx.get(PREPARED_REGISTRY) as PreparedRegistry).register(OPENING_CONFIRM, (state, payload, candidate) => {
-      if (state !== null) throw Error("opening_already_confirmed");
-      const opening = preview(payload);
-      if (candidate !== null || opening.location !== navigation.placedAt()) throw Error("opening_location_mismatch");
-      const { date, time } = clock.view();
-      return [{ type: "opening.confirmed", payload: { ...opening, date, time } }];
-    });
-    ctx.effect(() => unregister);
-    ctx.provide(OPENING_V1, { form: () => structuredClone(form), preview, current } satisfies OpeningV1);
-    ctx.provide(OPENING_CONTEXT_V1, {
-      read(query) {
-        if (query.scope !== "actor" || !query.visibleCharacterIds.includes(query.actorId)) return [];
-        const opening = current();
-        if (!opening) return [];
-        return startFor(opening.answers).grants.flatMap((grant, index) => {
-          if (grant.actor !== query.actorId) return [];
-          const fields = grant.keys.flatMap(key => {
-            if (!Object.hasOwn(opening.answers, key)) return [];
-            const field = form.fields.find(field => field.id === key)!;
-            const value = opening.answers[key];
-            return [{ field: field.label, value: field.kind === "choice" ? field.options.find(option => option.id === value)!.label : value }];
+function createOpening(exposeGrants: boolean): PluginModule {
+  return {
+    id: "world-opening", version: exposeGrants ? "1.1.0" : "1.0.0",
+    inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, OPENING_NAVIGATION_V1, WORLD_CLOCK_V1],
+    provides: [OPENING_V1, OPENING_CONTEXT_V1, ...(exposeGrants ? [OPENING_GRANTS_V1] : [])],
+    apply(ctx, config) {
+      const navigation = ctx.get(OPENING_NAVIGATION_V1) as OpeningNavigationV1;
+      const clock = ctx.get(WORLD_CLOCK_V1) as WorldClockV1;
+      const { form, starts } = parseConfig(config, navigation);
+      function startFor(answers: OpeningAnswers) {
+        const eligible = starts.filter(start => matches(answers, start.when));
+        if (eligible.length !== 1) throw Error(eligible.length ? "opening_start_ambiguous" : "opening_start_unavailable");
+        return eligible[0];
+      }
+      const domain = domainRegistry(ctx).register({
+        namespace: "opening", initial: null, commands: {},
+        reducers: { "opening.confirmed": (_current, payload) => payload },
+      });
+      ctx.effect(() => domain.dispose);
+      const preview: OpeningV1["preview"] = value => {
+        const answers = readAnswers(form, value);
+        return { answers, location: startFor(answers).location };
+      };
+      const current = () => domain.read() as OpeningRecord | null;
+      const unregister = (ctx.get(PREPARED_REGISTRY) as PreparedRegistry).register(OPENING_CONFIRM, (state, payload, candidate) => {
+        if (state !== null) throw Error("opening_already_confirmed");
+        const opening = preview(payload);
+        if (candidate !== null || opening.location !== navigation.placedAt()) throw Error("opening_location_mismatch");
+        const { date, time } = clock.view();
+        return [{ type: "opening.confirmed", payload: { ...opening, date, time } }];
+      });
+      ctx.effect(() => unregister);
+      ctx.provide(OPENING_V1, { form: () => structuredClone(form), preview, current } satisfies OpeningV1);
+      const grants: OpeningGrantsV1 = {
+        read(actorId) {
+          const opening = current();
+          if (!opening) return [];
+          return startFor(opening.answers).grants.flatMap((grant, index) => {
+            if (grant.actor !== actorId) return [];
+            const fields = grant.keys.flatMap(key => {
+              if (!Object.hasOwn(opening.answers, key)) return [];
+              const field = form.fields.find(field => field.id === key)!;
+              const value = opening.answers[key];
+              return [{ field: field.label, value: field.kind === "choice" ? field.options.find(option => option.id === value)!.label : value }];
+            });
+            return [{ id: `opening-${index}`, fact: grant.text, fields }];
           });
-          return [{
-            id: `opening-${index}`, revision: "1", audience: { kind: "actor" as const, actorId: query.actorId },
+        },
+      };
+      if (exposeGrants) ctx.provide(OPENING_GRANTS_V1, grants);
+      ctx.provide(OPENING_CONTEXT_V1, {
+        read(query) {
+          if (query.scope !== "actor" || !query.visibleCharacterIds.includes(query.actorId)) return [];
+          const opening = current();
+          if (!opening) return [];
+          return grants.read(query.actorId).map(({ id, fact, fields }) => ({
+            id, revision: "1", audience: { kind: "actor" as const, actorId: query.actorId },
             stability: "stable" as const, priority: 80, required: true,
-            text: JSON.stringify({ date: opening.date, time: opening.time, fact: grant.text, fields }),
-          }];
-        });
-      },
-    } satisfies ContextSourceV1);
-  },
-};
+            text: JSON.stringify({ date: opening.date, time: opening.time, fact, fields }),
+          }));
+        },
+      } satisfies ContextSourceV1);
+    },
+  };
+}
+
+export const worldOpening = createOpening(false);
+export const worldOpeningWithGrants = createOpening(true);

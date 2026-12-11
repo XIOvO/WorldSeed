@@ -7,7 +7,7 @@ import {TRAVEL_ACTIVITY_V1,type TravelActivityV1} from "../../sdk/services/trave
 import {SPEECH_DURATION_V1,type SpeechDurationV1} from "../../sdk/services/world-clock.ts";
 import {DIALOGUE_TRANSCRIPT_V1} from "../../sdk/services/dialogue-transcript.ts";
 import {PLAYER_DIALOGUE_VIEW_V1,type PlayerDialogueViewV1} from "../../sdk/services/player-dialogue-view.ts";
-import type {PlayerCapabilityV1,PlayerCapabilityDescriptor,PlayerActionPlan,ActionPlanStep} from "../../sdk/services/player-capability.ts";
+import type {CapabilityInput,PlayerCapabilityV1,PlayerCapabilityDescriptor,PlayerActionPlan,ActionPlanStep} from "../../sdk/services/player-capability.ts";
 
 export const NAV_ACTIONS="world.player-capability.navigation.v1",TIME_ACTIONS="world.player-capability.time.v1",SPEECH_ACTIONS="world.player-capability.dialogue.v1";
 const empty=():PlayerActionPlan=>({before:[],after:[],seconds:0,minimumSeconds:0,start:null});
@@ -20,12 +20,16 @@ function createSpeechPlayerActions(useProvisionalDialogue: boolean): PluginModul
   return {id:"player-actions-dialogue",version:useProvisionalDialogue?"1.1.0":"1.0.0",inject:[DIALOGUE_V1,TURN_V1,ACTIVITY_CLOCK_V1,SPEECH_DURATION_V1,PLAYER_DIALOGUE_VIEW_V1],provides:[SPEECH_ACTIONS],apply(ctx){
   const dialogue=ctx.get(DIALOGUE_V1) as DialogueV1,turn=ctx.get(TURN_V1) as TurnV1,clock=ctx.get(ACTIVITY_CLOCK_V1) as ActivityClockV1,estimator=ctx.get(SPEECH_DURATION_V1) as SpeechDurationV1;
   const playerView=ctx.get(PLAYER_DIALOGUE_VIEW_V1) as PlayerDialogueViewV1;
+  function participants(input: Readonly<CapabilityInput>): string[] {
+    const visible = dialogue.available();
+    const actors = input.recipients.length ? [...input.recipients] : visible.length === 1 ? [visible[0]] : [];
+    if (!input.speech || !actors.length || actors.some(actor => !visible.includes(actor))) throw Error("dialogue_recipient_required");
+    return actors;
+  }
   ctx.provide(SPEECH_ACTIONS,{namespaces:["talk"],describe:()=>dialogue.available().length?[{id:"dialogue.speak",description:"Speak to present characters",fields:[],speech:"handled",speechOnly:true}]:[],context:()=>({visibleCharacters:dialogue.available(),recentDialogue:playerView.recent().slice(-4).map(t=>({character:t.character,player:t.player.slice(0,400),reply:t.reply.slice(0,400)}))}),validate:a=>a.id==="dialogue.speak"&&dialogue.available().length>0,
+    participants,
     async plan(i,signal){
-      const words = i.speech;
-      const visible = dialogue.available();
-      const actors = i.recipients.length ? [...i.recipients] : visible.length === 1 ? [visible[0]] : [];
-      if (!words || !actors.length || actors.some(actor => !visible.includes(actor))) throw Error("dialogue_recipient_required");
+      const actors = participants(i), words = i.speech!;
       const draft: { speaker: string; text: string }[] = [];
       let scene: string | undefined;
       for (const actor of actors) {
@@ -53,10 +57,16 @@ export const continuousSpeechPlayerActions = createSpeechPlayerActions(true);
 export const navigationPlayerActions:PluginModule={id:"player-actions-navigation",version:"1.0.0",inject:[LOCATION_V1,DIALOGUE_V1,TURN_V1,ACTIVITY_CLOCK_V1,TRAVEL_ACTIVITY_V1,SPEECH_DURATION_V1,DIALOGUE_TRANSCRIPT_V1],provides:[NAV_ACTIONS],apply(ctx){
   const location=ctx.get(LOCATION_V1) as LocationV1,dialogue=ctx.get(DIALOGUE_V1) as DialogueV1,turn=ctx.get(TURN_V1) as TurnV1,clock=ctx.get(ACTIVITY_CLOCK_V1) as ActivityClockV1,travel=ctx.get(TRAVEL_ACTIVITY_V1) as TravelActivityV1,estimator=ctx.get(SPEECH_DURATION_V1) as SpeechDurationV1;
   const describe=():PlayerCapabilityDescriptor[]=>{const exits=location.view().exits,actors=dialogue.available();if(clock.view().activity||!exits.length)return [];const rows:PlayerCapabilityDescriptor[]=[{id:"navigation.move",description:"Travel alone to a reachable destination",fields:[field("destination","Destination of travel",exits)],speech:"separate"}];if(actors.length)rows.push({id:"navigation.invite",description:"Invite a specific present companion to travel together",fields:[field("destination","Destination of joint travel",exits),field("companion","Invited companion",actors)],speech:"handled"});return rows;};
-  ctx.provide(NAV_ACTIONS,{namespaces:["move","talk"],describe,context:()=>({location:location.view().location,exits:location.view().exits}),validate(a){return describe().some(d=>d.id===a.id)&&location.view().exits.includes(a.args.destination)&&(a.id!=="navigation.invite"||dialogue.available().includes(a.args.companion));},async plan(i,signal){
+  function participants(input: Readonly<CapabilityInput>): string[] {
+    if (input.action.id !== "navigation.invite") return [];
+    const { companion } = input.action.args;
+    if (input.recipients.length && (input.recipients.length !== 1 || input.recipients[0] !== companion)) throw Error("dialogue_recipient_required");
+    return [companion];
+  }
+  ctx.provide(NAV_ACTIONS,{namespaces:["move","talk"],describe,context:()=>({location:location.view().location,exits:location.view().exits}),validate(a){return describe().some(d=>d.id===a.id)&&location.view().exits.includes(a.args.destination)&&(a.id!=="navigation.invite"||dialogue.available().includes(a.args.companion));},participants,async plan(i,signal){
     const {destination,companion}=i.action.args;let before:ActionPlanStep[]=[],seconds=0,accepted=true;
     if(i.action.id==="navigation.invite"){
-      if(i.recipients.length&&(i.recipients.length!==1||i.recipients[0]!==companion))throw Error("dialogue_recipient_required");const words=i.speech,o=turn.observe(companion,words??(i.input||"Player invites you to travel together (non-spoken action)."));if(o.self.id!==companion)throw Error("observation_actor_mismatch");
+      participants(i);const words=i.speech,o=turn.observe(companion,words??(i.input||"Player invites you to travel together (non-spoken action)."));if(o.self.id!==companion)throw Error("observation_actor_mismatch");
       const mode=words===null?" The input is a non-spoken action; never claim the player spoke.":"",descriptors=[{id:"travel.accept.v1",description:`Independently accept the invitation to ${destination}.${mode}`,fields:SPEAK.fields},{id:"travel.refuse.v1",description:`Independently decline the invitation to ${destination}.${mode}`,fields:SPEAK.fields}];
       const c=validateChoice(await turn.decide(o,descriptors,signal),descriptors);accepted=c.capability==="travel.accept.v1";seconds=duration(estimator,clock,words===null?[c.args.text]:[words,c.args.text]);before=[{step:{type:words===null?"talk.invitation-action":"talk.invitation",mode:"prepared",payload:{actor:companion,text:words,destination}},candidate:{text:c.args.text,accepted}}];
     }

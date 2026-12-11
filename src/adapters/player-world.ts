@@ -2,6 +2,7 @@ import { boot } from "../host/boot.ts";
 import type { WorldProfile } from "../sdk/index.ts";
 import type { DeclaredPlayerAction } from "../sdk/services/player-capability.ts";
 import type { WorldMaintenanceServiceName } from "../sdk/services/world-maintenance.ts";
+import { createCharacterActivation } from "./character-activation.ts";
 import { createDeclaredActionSession } from "./declared-player-action.ts";
 import { createOpeningSession } from "./opening.ts";
 import { createStoryNodeQuery } from "./story-node-view.ts";
@@ -16,7 +17,8 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
   const host = await boot(profile, path);
   try {
     const maintenance = createWorldMaintenance(host, profile.maintenance);
-    const session = createDeclaredActionSession(host);
+    const activate = createCharacterActivation(host);
+    const session = createDeclaredActionSession(host, activate);
     const opening = createOpeningSession(host);
     const storyNode = createStoryNodeQuery(host);
     const lifetime = new AbortController();
@@ -78,6 +80,12 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
       explicit: (action: DeclaredPlayerAction, signal?: AbortSignal) => commit(() => session.explicit(action, signal)),
       speak: (text: string, recipients: readonly string[], signal?: AbortSignal) => commit(() => session.speak(text, recipients, signal)),
       catchUp: () => exclusive(maintain),
+      activateCharacter: activate && ((actorId: string, signal?: AbortSignal) => exclusive(async () => {
+        requireStarted();
+        const revision = host.history().at(-1)?.sequence ?? 0;
+        const activationSignal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]);
+        return (await activate([actorId], revision, activationSignal)) !== revision;
+      })),
       close() {
         if (closing) return closing;
         lifetime.abort();

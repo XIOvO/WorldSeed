@@ -11,9 +11,10 @@ import { EVIDENCE_V2, type EventEvidenceV2 } from "../src/sdk/services/evidence-
 import { OPENING_CONTEXT_V1 } from "../src/sdk/services/opening.ts";
 import { STORY_V1, type StoryV1 } from "../src/sdk/services/story.ts";
 import { STORY_LIFECYCLE_V1, STORY_OFFER_READY, type StoryLifecycleV1 } from "../src/sdk/services/story-lifecycle.ts";
+import { UNIFIED_STORY_OFFER_READY } from "../src/sdk/services/unified-story.ts";
 import { DECISION_V1 } from "../src/sdk/services/turn.ts";
 import { commissionCampus } from "../src/worlds/commission-campus.ts";
-import { oregairuSchool } from "../src/worlds/oregairu-school.ts";
+import { oregairuSchool, unifiedOregairuSchool } from "../src/worlds/oregairu-school.ts";
 
 const decision: PluginModule = {
   id: "school-test-decision", version: "1.0.0", inject: [], provides: [DECISION_V1],
@@ -142,3 +143,45 @@ test("Oregairu school node: its missing capability rejects the new profile and a
     assert.equal(game.list().some(row => row.id.startsWith("school-support.")), false);
   } finally { await game.close(); }
 });
+
+for (const variant of ["primary", "high-school-known", "high-school-unconfirmed"] as const) {
+  test(`unified Oregairu story: ${variant} preserves the opening timeline`, async t => {
+    const configured = unifiedOregairuSchool(decisionEntry, interpreterEntry, variant);
+    const file = save(t);
+    const game = await openPlayerWorld(configured, file);
+    try {
+      await start(game);
+      if (variant === "primary") {
+        await wait(game, 20 * 60);
+        await move(game, "走廊");
+        assert.equal(lifecycle(game).phase, "active");
+        await act(game, "school-support.ask");
+        await move(game, "办公室");
+        await act(game, "school-support.report");
+      }
+    } finally { await game.close(); }
+    const resumed = await openPlayerWorld(configured, file);
+    try {
+      const phase = variant === "primary" ? "triggered" : variant === "high-school-known" ? "historical" : "expired";
+      assert.equal(story(resumed).status(node)?.phase, phase);
+      assert.equal(lifecycle(resumed).phase, variant === "primary" ? "resolved" : phase);
+      assert.equal(events(resumed, UNIFIED_STORY_OFFER_READY).length, variant === "primary" ? 1 : 0);
+      assert.equal(events(resumed, STORY_OFFER_READY).length, 0);
+      if (variant === "primary") {
+        const [report] = events(resumed, "school-support.report-accepted");
+        const view = resumed.storyNode!(node);
+        assert.equal(view.eligibility, "triggered");
+        assert.equal(view.lifecycle, "resolved");
+        assert.equal(view.outcome?.key, "teacher-accepted");
+        assert.deepEqual(view.outcome?.evidenceIds, [report.sequence]);
+        await wait(resumed, 20 * 60);
+        assert.equal(story(resumed).status("teacher-follow-up")?.phase, "triggered");
+        await act(resumed, "school-support.meet");
+        assert.equal(story(resumed).status("teacher-follow-up")?.phase, "completed");
+      } else {
+        assert.equal(story(resumed).status("teacher-follow-up"), null);
+        assert.equal(events(resumed, "story.lifecycle-ingested").length, 0);
+      }
+    } finally { await resumed.close(); }
+  });
+}

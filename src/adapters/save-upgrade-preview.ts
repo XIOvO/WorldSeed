@@ -7,20 +7,31 @@ function manifest(profile: WorldProfile) {
   return profile.plugins.map(({ module, config }) => ({ id: module.id, version: module.version, config }));
 }
 
-/** Offline read-only preflight for append-only profile upgrades. */
-export async function previewAdditiveSaveUpgrade(path: string, source: WorldProfile, target: WorldProfile) {
+export function planAdditiveSaveUpgrade(source: WorldProfile, target: WorldProfile) {
   const retained = manifest(source), proposed = manifest(target);
   if (proposed.length <= retained.length || fingerprint(proposed.slice(0, retained.length)) !== fingerprint(retained)) {
     throw Error("save_upgrade_not_additive");
   }
-  const from = fingerprint({ id: source.id, plugins: retained });
-  const to = fingerprint({ id: target.id, plugins: proposed });
+  return {
+    from: fingerprint({ id: source.id, plugins: retained }),
+    to: fingerprint({ id: target.id, plugins: proposed }),
+    addedPlugins: proposed.slice(retained.length).map(plugin => plugin.id),
+  };
+}
+
+export function requireSaveComposition(db: DatabaseSync, expected: string) {
+  const composition = db.prepare("SELECT value FROM meta WHERE key='composition'").get()?.value;
+  if (composition !== expected) throw Error("save_upgrade_source_mismatch");
+}
+
+/** Offline read-only preflight for append-only profile upgrades. */
+export async function previewAdditiveSaveUpgrade(path: string, source: WorldProfile, target: WorldProfile) {
+  const plan = planAdditiveSaveUpgrade(source, target);
   const db = new DatabaseSync(path, { readOnly: true });
   let inventory: { namespaces: string[]; events: number; receipts: number };
   try {
     db.exec("BEGIN");
-    const composition = db.prepare("SELECT value FROM meta WHERE key='composition'").get()?.value;
-    if (composition !== from) throw Error("save_upgrade_source_mismatch");
+    requireSaveComposition(db, plan.from);
     inventory = {
       namespaces: db.prepare("SELECT namespace FROM state ORDER BY namespace").all().map(row => String(row.namespace)),
       events: Number(db.prepare("SELECT count(*) AS n FROM events").get()!.n),
@@ -31,5 +42,5 @@ export async function previewAdditiveSaveUpgrade(path: string, source: WorldProf
   // Ordinary boot catches invalid service dependencies and duplicate domains.
   const probe = await boot(target);
   await probe.close();
-  return { from, to, ...inventory, addedPlugins: proposed.slice(retained.length).map(plugin => plugin.id), writableMigration: false as const };
+  return { ...plan, ...inventory, writableMigration: false as const };
 }
