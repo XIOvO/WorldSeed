@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import type { ContextSourceV1 } from "../src/sdk/services/context.ts";
+import { PLAYER_CAPABILITY_CATALOG_V1, type PlayerCapabilityCatalogV1 } from "../src/sdk/services/player-capability.ts";
 import { fauxProvider, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { createDeclaredActionSession } from "../src/adapters/declared-player-action.ts";
 import { upgradeAdditiveSave } from "../src/adapters/save-upgrade.ts";
@@ -20,6 +22,7 @@ import { DECISION_V1, type DecisionV1 } from "../src/sdk/services/turn.ts";
 import { DOMAIN_REGISTRY, domainRegistry, object, type PluginModule, type WorldProfile } from "../src/sdk/index.ts";
 import { DIALOGUE_V1, type DialogueV1 } from "../src/sdk/services/dialogue.ts";
 import { DIALOGUE_TRANSCRIPT_V1, type DialogueTranscriptV1 } from "../src/sdk/services/dialogue-transcript.ts";
+import { RECALL_CONTEXT_V1, RETRIEVAL_V1, type RetrievalV1 } from "../src/sdk/services/recall.ts";
 import { STORY_LIFECYCLE_V1, type StoryLifecycleV1 } from "../src/sdk/services/story-lifecycle.ts";
 import type { WorldMaintenanceService } from "../src/sdk/services/world-maintenance.ts";
 import { activityClockWorld } from "../src/worlds/activity-clock-campus.ts";
@@ -728,6 +731,236 @@ for (const backlog of [false, true]) {
       assert.equal(reviewed.length, 3);
       assert.equal(final.host.history().filter(event => event.type === "commission.received").length, 1);
     } finally { await final.close(); }
+  });
+}
+
+async function openRecallScenario(t: TestContext, extras: readonly string[] = []) {
+  const folder = mkdtempSync(join(tmpdir(), "commission-recall-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, "world.sqlite");
+  const outsider = "管理员", promise = "我负责建立读书会的线上表单，代号是青柠。";
+  const draft = "还没提交的草稿，代号是松子。";
+  const faux = fauxProvider({ provider: "commission-recall-faux", models: [{ id: "fixture" }], tokensPerSecond: 100000 });
+  const decision = {
+    module: piDecision({ provider: faux.provider, mode: "offline" }, true),
+    config: { provider: faux.provider.id, model: "fixture", mode: "offline" },
+  };
+  const reply = (text: string) => fauxAssistantMessage(JSON.stringify({ capability: "dialogue.speak.v1", args: { text } }));
+  // Preserve the committed speaker's words. Never seed a memory from the expected answer.
+  const generator = bind(DAILY_GENERATOR_V3, {
+    fits: () => true,
+    async generate(brief) {
+      return { summary: "校园活动", entries: brief.evidence.map(e => ({
+        content: e.sourceType === "talk.spoke" ? String(object(e.payload).reply) : e.sourceType,
+        importance: 0.8, emotions: [], cues: [], evidenceIds: [e.id],
+      })) };
+    },
+  } satisfies EventDailyGenerator);
+  const reviewer = bind(COGNITION_REVIEW_V4, {
+    async assess() { return { l2: { impacts: [], knowledge: [] }, identityImpacts: [] }; },
+    async revise() { return []; },
+    async proposeIdentityBatch() { return []; },
+  } satisfies EventCognitionReview);
+  const auditor = bind(IDENTITY_AUDIT_V3, { async auditBatch() { throw Error("unexpected_identity_audit"); } });
+  const config = continuousCommissionMemoryCampus(decision, { module: typed, config: null }, { generator, reviewer, auditor });
+  const game = await openPlayerWorld(config, file);
+  const participants = [actor, "班长"];
+  let sourceSequence: number;
+  try {
+    await game.opening!.confirm({ name: "新生", class: "class-a" });
+    faux.setResponses([fauxAssistantMessage(JSON.stringify({
+      capability: "commission.propose.v1", args: { text: "请帮忙整理读书会报名。" },
+    }))]);
+    const registration = await game.explicit({ id: "time.wait", args: { seconds: "4500" } });
+    assert.equal(registration.maintenance.gm?.completed, 1);
+    assert.equal(game.host.service<StoryLifecycleV1>(STORY_LIFECYCLE_V1)!.status("reading-list-request").phase, "active");
+    const prompt = "谁来负责报名表？";
+    faux.setResponses([reply(draft), fauxAssistantMessage("invalid-json")]);
+    await assert.rejects(game.speak(prompt, participants), /pi_response_invalid/);
+    faux.setResponses([reply(promise), reply("好的。")]);
+    const exchange = await game.speak(prompt, participants);
+    sourceSequence = exchange.receipt.events.find(e => e.type === "talk.spoke")!.sequence;
+
+    for (const line of extras) {
+      faux.setResponses([reply(line)]);
+      await game.speak("还有别的安排吗？", [actor]);
+    }
+
+    // Both recent dialogue sources are location-scoped. Follow the classmate's scheduled trip.
+    const now = game.host.service<ActivityClockV1>(ACTIVITY_CLOCK_V1)!.view().second;
+    const midnight = await game.explicit({ id: "time.wait", args: { seconds: String(86_430 - now) } });
+    assert.equal(midnight.maintenance.pending, false);
+    assert.ok(midnight.receipt.events.some(e => e.type === "clock.day-ended"));
+    await game.explicit({ id: "navigation.move", args: { destination: "图书馆" } });
+    await game.explicit({ id: "time.continue", args: {} });
+  } finally { await game.close(); }
+
+  const resumed = await openPlayerWorld(config, file);
+  return { resumed, faux, reply, sourceSequence, outsider, promise, draft };
+}
+
+test("reading club: next-day recall after reopening injects only the witness's L1 promise in a new location", async t => {
+  const { resumed, faux, reply, sourceSequence, outsider, promise, draft } = await openRecallScenario(t);
+  const question = "昨天说的线上表单由谁来建？";
+  try {
+    assert.equal(resumed.startup.memory.processed, 0);
+    const archive = resumed.host.service<EventEvidenceV2>(EVIDENCE_V2)!;
+    const diary = resumed.host.service<EventDailyMemory>(DAILY_MEMORY_V3)!;
+    assert.ok(!JSON.stringify(archive.read(actor)).includes("松子"));
+    assert.ok(!JSON.stringify(diary.read(actor)).includes("松子"));
+    assert.ok(!JSON.stringify(diary.read(outsider)).includes("青柠"));
+    const sources = archive.read(actor).filter(e => e.sourceSequence === sourceSequence);
+    assert.equal(sources.length, 1);
+    const [source] = sources;
+    assert.equal(source.time?.day, 1);
+    assert.equal(object(source.payload).reply, promise);
+    assert.ok(!archive.read(outsider).some(e => e.sourceSequence === sourceSequence));
+    const entries = diary.read(actor).flatMap(d => d.entries).filter(e => e.evidenceIds.includes(source.id));
+    assert.equal(entries.length, 1);
+    const [entry] = entries;
+    assert.equal(entry.content, promise);
+    const retrieval = resumed.host.service<RetrievalV1>(RETRIEVAL_V1)!;
+    const hits = retrieval.recall({ actorId: actor, text: question, day: 1, location: "图书馆", visibleCharacterIds: [actor, outsider] });
+    assert.equal(hits.filter(h => h.document.id === entry.id && h.reason === "matched").length, 1);
+
+    async function ask(who: string, text: string) {
+      let sent = "";
+      faux.setResponses([request => {
+        sent = String(request.messages[0].content);
+        return reply("让我想想。");
+      }]);
+      await resumed.speak(text, [who]);
+      const rows = sent.trim().split("\n").map(line => JSON.parse(line));
+      assert.equal(rows.at(-1).observation.self.id, who);
+      assert.ok(!sent.includes("松子"));
+      return rows;
+    }
+    for (const control of [await ask(outsider, question), await ask(actor, "今天说的线上表单由谁来建？")]) {
+      assert.ok(!JSON.stringify(control).includes("我负责建立"));
+      assert.ok(!JSON.stringify(control).includes("青柠"));
+    }
+    const rows = await ask(actor, question);
+    const matches = rows.filter(row => JSON.stringify(row).includes("青柠"));
+    assert.equal(matches.length, 1);
+    const [row] = matches;
+    assert.equal(row.source, RECALL_CONTEXT_V1);
+    assert.equal(row.audience.actorId, actor);
+    const memory = JSON.parse(row.text);
+    assert.equal(memory.memoryKind, "entry");
+    assert.equal(memory.day, 1);
+    assert.equal(memory.memoryId, entry.id);
+    assert.equal(memory.content, promise);
+    assert.deepEqual(memory.evidenceIds, [source.id]);
+    const history = resumed.host.history();
+    assert.equal(history.filter(e => e.type === "commission.received").length, 1);
+    assert.ok(!history.some(e => e.type === "commission.completed" || JSON.stringify(e.payload).includes(draft)));
+  } finally { await resumed.close(); }
+});
+
+const recallProbes = [
+  ["direct", "昨天的线上报名表是谁负责的？"],
+  ["paraphrase", "昨天那个登记信息的东西呢？"],
+  ["ellipsis", "昨天拜托你的事情怎么样了？"],
+  ["promise", "你还记得我们的约定吗？"],
+  ["anchor", "昨天读书会的线上表单由谁来建？"],
+  ["named-paraphrase", "昨天读书会那个登记信息的东西呢？"],
+  ["unrelated", "午饭吃什么？"],
+  ["wrong-day", "今天读书会的线上表单由谁来建？"],
+  ["outsider", "昨天读书会的线上表单由谁来建？"],
+] as const;
+
+const competingMemories = [
+  ["sports", "运动会的线上报名表由体育委员负责。"],
+  ["card", "办借书证要去前台登记信息。"],
+  ["books", "我们约定周五一起去还书。"],
+] as const;
+
+for (const mixed of [false, true]) {
+  test(`reading club: lexical recall probes (${mixed ? "competing memories" : "baseline"})`, async t => {
+    const extras = mixed ? competingMemories.map(([, line]) => line) : [];
+    const { resumed, faux, reply, sourceSequence, outsider, promise } = await openRecallScenario(t, extras);
+    try {
+      const { host } = resumed;
+      const archive = host.service<EventEvidenceV2>(EVIDENCE_V2)!;
+      const source = archive.read(actor).find(e => e.sourceSequence === sourceSequence)!;
+      const entries = host.service<EventDailyMemory>(DAILY_MEMORY_V3)!.read(actor).flatMap(day => day.entries);
+      const target = entries.find(e => e.evidenceIds.includes(source.id))!;
+      assert.equal(target.content, promise);
+      const labels = new Map([[target.id, "club"]]);
+      if (mixed) for (const [label, line] of competingMemories) {
+        const entry = entries.find(e => e.content === line);
+        assert.ok(entry, label);
+        labels.set(entry.id, label);
+      }
+
+      const speech = host.service<PlayerCapabilityCatalogV1>(PLAYER_CAPABILITY_CATALOG_V1)!.resolve("dialogue.speak")!;
+      const recall = host.service<ContextSourceV1>(RECALL_CONTEXT_V1)!;
+      const history = host.history();
+      const names = (ids: string[]) => ids.map(id => labels.get(id) ?? "other").join(",") || "-";
+      for (const [probe, text] of recallProbes) {
+        const who = probe === "outsider" ? outsider : actor;
+        // Only plan the exchange. No earlier probe can become a cue for the next one.
+        let sent = "";
+        faux.setResponses([request => {
+          sent = String(request.messages[0].content);
+          return reply("让我想想。");
+        }]);
+        await speech.plan({ action: { id: "dialogue.speak", args: {} }, input: text, speech: text,
+          recipients: [who], requestId: "probe-" + probe });
+        const rows = sent.trim().split("\n").map(line => JSON.parse(line));
+        const observation = rows.at(-1).observation;
+        assert.equal(observation.self.id, who);
+        assert.equal(observation.playerText, text);
+        assert.equal(observation.scene.location, "图书馆");
+        assert.deepEqual(observation.recentPublicDialogue, []);
+        assert.ok(!sent.includes("松子"));
+        // Read the same ordered, date-filtered candidates before the builder's final budget.
+        const candidates = recall.read({ scope: "actor", actorId: who, playerText: text,
+          location: observation.scene.location, visibleCharacterIds: observation.scene.visibleCharacterIds });
+        const ranked = candidates.map(f => {
+          const { memoryKind, memoryId, evidenceIds } = JSON.parse(f.text);
+          if (memoryKind === "evidence") {
+            const event = archive.read(who).find(e => evidenceIds.includes(e.id));
+            assert.ok(event);
+            labels.set(memoryId, "evidence:" + event.sourceType);
+          }
+          return memoryId as string;
+        });
+        const injected = rows.filter(r => r.source === RECALL_CONTEXT_V1).map(r => {
+          assert.equal(r.audience.actorId, who);
+          const memory = JSON.parse(r.text);
+          assert.ok(ranked.includes(memory.memoryId));
+          if (memory.memoryId === target.id) {
+            assert.equal(memory.memoryKind, "entry");
+            assert.equal(memory.day, 1);
+            assert.equal(memory.content, promise);
+            assert.deepEqual(memory.evidenceIds, [source.id]);
+          }
+          return memory.memoryId as string;
+        });
+        const rank = ranked.indexOf(target.id) + 1;
+        const included = injected.includes(target.id);
+        assert.equal(sent.includes("青柠"), included);
+        if (probe === "direct") {
+          assert.ok(rank > 0 && rank <= 2);
+          assert.ok(included);
+        }
+        if (probe === "anchor") {
+          assert.equal(rank, 1);
+          assert.ok(included);
+        }
+        if (probe === "unrelated" || probe === "wrong-day" || probe === "outsider") {
+          assert.equal(rank, 0);
+          assert.ok(!included);
+        }
+        if (probe === "outsider" || probe === "wrong-day") {
+          assert.ok(!ranked.some(id => entries.some(entry => entry.id === id)));
+          for (const line of extras) assert.ok(!sent.includes(line));
+        }
+        t.diagnostic(`${probe} | club rank=${rank || "-"} | candidates=${names(ranked)} | injected=${names(injected)}`);
+      }
+      assert.deepEqual(host.history(), history);
+    } finally { await resumed.close(); }
   });
 }
 

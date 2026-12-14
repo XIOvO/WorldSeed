@@ -1,4 +1,4 @@
-import { existsSync, linkSync, mkdtempSync, rmdirSync, rmSync } from "node:fs";
+import { mkdtempSync, rmdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { boot } from "../host/boot.ts";
@@ -8,6 +8,7 @@ import type { StoryLifecycleState } from "../sdk/services/story-lifecycle.ts";
 import { parseStoryTime, type StoryProgress } from "../sdk/services/story.ts";
 import type { StoryNodeState } from "../sdk/services/unified-story.ts";
 import { withUnifiedStory } from "../worlds/story-world.ts";
+import { publishSave, requireFreePath } from "./save-publication.ts";
 
 const manifest = (profile: WorldProfile) => fingerprint({
   id: profile.id, plugins: profile.plugins.map(({ module, config }) => ({ id: module.id, version: module.version, config })),
@@ -133,7 +134,7 @@ function convert(db: DatabaseSync, source: WorldProfile) {
 export async function upgradeStorySave(sourcePath: string, destinationPath: string, source: WorldProfile) {
   const target = withUnifiedStory(source);
   const output = resolve(destinationPath);
-  if (existsSync(output)) throw Error("story_upgrade_output_exists");
+  requireFreePath(output, "story_upgrade_output_exists");
   const staging = mkdtempSync(join(dirname(output), ".story-upgrade-"));
   const file = join(staging, "world.sqlite");
   try {
@@ -161,7 +162,7 @@ export async function upgradeStorySave(sourcePath: string, destinationPath: stri
 
     const probe = await boot(target, file);
     await probe.close();
-    linkSync(file, output);
+    await publishSave(file, output, "story_upgrade_output_exists");
     return { profile: target, recoveredHistoricalNodes: recovered };
   } finally {
     for (const suffix of ["", "-wal", "-shm", "-journal"]) rmSync(file + suffix, { force: true });

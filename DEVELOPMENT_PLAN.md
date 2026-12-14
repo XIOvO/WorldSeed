@@ -306,6 +306,117 @@ P0 兼容性子项，接入可信只读剧情视图。Story 仍提供资格与�
 
 整合结果：TypeScript 通过，定向回归 13/13，完整 `npm.cmd test` 206/213。剩余七项在两种离线升级发布副本时被硬链接 EPERM 阻塞，独立 Node 文件系统探针重现；并发发布用例的两个操作也均报同一错误。旧剧情升级与加装插件升级仍各有独立入口。用户在普通 Windows PowerShell 对整合提交 4a2a6f2 重跑完整门，213/213 通过、零失败、零跳过，两种升级均通过。下一门为 GitHub Actions 首次运行，待核对远端证据。
 
+### R4 读书会跨日回忆验收准备（2026-12-12 / implemented）
+
+以 `fea6ce8` 为基线。目标是用离线测试区分获权证据、L1 检索命中及实际 Pi 请求中的注入。教室里同桌作出约定，跨日后在图书馆重开追问，核对日期、角色、原证据和重复处理。以未在场的管理员和错误日期为对照。失败对白不留草稿，约定不能自动变成已完成的委托。
+
+复用现有校园组合、SQLite 临时档和 Pi faux。Evidence、日记、Story 与 Kernel 各自保持原写入职责。只改 `tests/player-world.test.ts` 和本台账。冻结所有生产代码、依赖、锁、SDK、权限、事件与存档格式。遇到业务缺陷先保留复现，不改接口。基线 `npm.cmd test` 206/213，七项既有离线发布硬链接 EPERM。复核定向回归、完整门及 `git diff --check`。真实模型回答质量另验。
+
+定向验收 15/15，覆盖架构、读书会、召回和认知连续性。`npm.cmd run check`、`git diff --check` 通过。完整 `npm.cmd test` 207/214，零跳过；未通过的仍为基线七项，完整门需在支持硬链接的环境重跑本次变更。此前 [PR #1 检查](https://github.com/XIOvO/WorldSeed/actions/runs/48817054306) 与 [合并检查](https://github.com/XIOvO/WorldSeed/actions/runs/48820584417) 已通过，仅覆盖变更前的版本。
+
+专项复跑用 `node --test --test-name-pattern="reading club: next-day" tests/player-world.test.ts`。模拟日记生成器依据已提交对白抽取原话，认知评估不新增条目。重开后同桌的“昨天”请求中仅一条 L1 片段携带约定代号，记忆 ID 与证据对应。管理员和“今天”请求均未收到它。失败草稿未进入证据和日记，委托没有重复发放或自动完成。下一步建议在 R4 对照直接提问、同义改写和省略指代的召回结果；本轮不证明真实模型能理解含糊追问或正确履约。
+
+### R4 读书会词法召回评测（2026-12-12 / implemented）
+
+在上一轮未提交的跨日用例上增量开展。只改本台账与 `tests/player-world.test.ts`，不改运行代码、依赖、API、存档、权限或检索参数。复用已装配的对白规划、ContextSource、Pi faux 与临时 SQLite。先记录原场景，再加入同日干扰记忆。每次只生成候选，不提交追问，保证相同读档起点。
+
+输入为四种问法、明确指向读书会的校准题和无关话题、日期、角色对照。按原始证据与记忆 ID 核对候选名次、实际请求注入及干扰项。要求明确线索能命中，越权、错日、失败草稿不得泄漏，历史不变化。含糊问题只记录表现，不把漏召回固化为通过条件。当前基线 `npm.cmd test` 207/214，七项既有硬链接 EPERM。复核类型、架构、定向和完整回归、`git diff --check`。
+
+复跑 `node --test --test-name-pattern="reading club: lexical" tests/player-world.test.ts`。两组各 9 次，使用同一跨日流程和同一条承诺。模拟日记保留已提交的回复原话，未加检索提示词。干扰组额外加入运动会报名、借书证登记、还书约定。每组内只规划对白，不写入追问。名次按角色召回来源返回顺序计算，另核对 Pi 模拟请求中的记忆 ID 与原证据。
+
+| 追问 | 原场景中的读书会记忆 | 干扰组中的读书会记忆 | 干扰组首先召回的 L1 |
+| --- | --- | --- | --- |
+| 昨天的线上报名表是谁负责的？ | 第 1 | 第 2 | 运动会报名 |
+| 昨天那个登记信息的东西呢？ | 未命中 | 未命中 | 借书证登记 |
+| 昨天拜托你的事情怎么样了？ | 未命中 | 未命中 | 无 |
+| 你还记得我们的约定吗？ | 未命中 | 未命中 | 还书约定 |
+| 昨天读书会的线上表单由谁来建？ | 第 1 | 第 1 | 读书会 |
+| 昨天读书会那个登记信息的东西呢？ | 未命中 | 第 2 | 借书证登记 |
+
+原四问两组各命中 1/4。含两道补充题，目标进入候选的 5 次都进入了提示词。两组的午饭、错日、未在场角色共 6 次对照均未带出目标。无日期或当日请求可能携带当天到馆的近期证据，单独标识，不计入 L1。词法评分受当前文档集的词频权重及 0.12 入选门槛影响。无明确对象的追问允许多种解释，表内名次仅描述指定目标的可见性，不代表回答准确率。
+
+`npm.cmd run check`、定向回归 17/17 和 `git diff --check` 通过。全量 `npm.cmd test` 209/216，零跳过。与基线相同的七项离线升级发布受硬链接 EPERM 阻塞，需在支持硬链接的环境重跑本次版本。下一步建议区分有明确对象的同义改写与需要前文消歧的追问，分别对照词法、语义候选和加入已获权话题线索的表现。尚未接入向量服务或测试真实模型。
+
+### R4 可选 Embedding API 适配器（2026-12-12 / implemented）
+
+用户同意开始 OpenAI 兼容服务商适配。目标为独立的异步文本批次编码，从可信装配获得端点与凭据，只返回按原顺序校验的向量。由调用方负责授权及选取文本，插件不读取历史、数据库或角色资料。失败、超时或取消时丢弃整批，不自动重试。新增服务独立于 ADR-004 同步召回接口，不改变既有 profile、存档、事件、网络默认行为与词法路径。当前不接真实凭据、索引、JEV 或图服务。
+
+仅允许本台账、ADR-030-embedding-provider.md、新增 src/sdk/services/embedding.ts、src/plugins/embedding-openai/index.ts 和 tests/embedding.test.ts。冻结其余文件及锁。基线 fea6ce8 含本地读书会测试，完整 npm.cmd test 为 209/216，七项离线升级发布受硬链接 EPERM 阻塞。验证类型、架构、服务替换和省略、模拟 HTTP 协议和异常、关闭、现有召回回归、全量门与 diff。
+
+实现见 [ADR-030](ADR-030-embedding-provider.md)。新增 world.embedding.v1 与可选 OpenAI 兼容插件。使用 Node 24 fetch 及既有 ModelError，配置和凭据分离，按 index 对齐整批向量。npm.cmd run check、git diff --check 通过。node --test tests/embedding.test.ts tests/architecture.test.ts tests/recall.test.ts 通过 14/14，读书会专项 6/6。包含本地 HTTP 测试、1024 维模拟响应、替换与省略、拒绝错误批次、限流与关闭。完整 npm.cmd test 为 216/223，零跳过，失败项与改动前的七项相同，F 盘独立硬链接探针也返回 EPERM。待在允许硬链接的环境重跑，尚未验收真实 API 或在线召回。下一候选为独立 SQLite 派生索引的设计与隔离测试，先明确获权文本、分支标识、版本失效及异步准备边界。
+
+### R4 SQLite 派生向量索引与混合召回（2026-12-13 / implemented）
+
+用户同意连做可共同验证的步骤。仅在本机 WorldSeed 增加可选组合，复用 ADR-030、日级 L1、词法候选、ContextBuilder 与 Pi。可信适配器负责独立索引，按存档、分支、角色和编码空间隔离，只处理获权内容。目标为增量、重建、精确检索、异步准备与提示词注入。异常时保留词法，取消或关闭阻止迟到结果。不改 Kernel、Host、已有 SDK、锁、依赖、现有组合指纹与存档。无真实网络调用。
+
+允许本台账、ADR-031-vector-recall.md、src/adapters/vector-*.ts、src/sdk/services/vector-recall.ts、src/plugins/memory-vector/index.ts、memory-recall-context 和 decision-pi 的可选接线、tests/vector-*.test.ts。检查临时 SQLite 重开、回滚、隔离、失效、错误、Pi 模拟请求、架构、类型和完整回归，并与本机原有七项硬链接限制对照。
+
+实现与装配示例见 [ADR-031](ADR-031-vector-recall.md)。新增独立 SQLite 索引、增量补建与强制重建、角色和分支隔离、精确余弦检索、词法与向量候选合并及 Pi 构建前的可选异步准备。启用时按需更新，也可显式 refresh。默认组合维持原样。存档与分支标识须由可信调用方提供。未接常驻任务、自动分支管理或真实远程 API。
+
+Windows 本机 Node 24.15.0，npm.cmd run check 和 git diff --check 通过。架构、编码器、原召回及新增专项 25/25（新增 11 项）。含临时 SQLite 重开、晚到与撤权、写入回滚、模拟 HTTP、校园跨日读档和 Pi 请求。npm.cmd test 从 216/223 到 227/234，零跳过，失败名单完全一致。七项离线升级发布仍受创建硬链接 EPERM 阻塞，未通过全量验收。
+
+用本地 WorldSeed-Recall-Lab 的 384 维预计算向量，经日记 v2、索引、混合召回和 ContextSource 重放 38 个场景，在 0.45 阈值下候选和顺序与上轮一致。16 道明确题首位命中 11 道，前二命中 14 道。8 道无答案题有 2 道仍带出相关但不能作答的记忆。无上下文的“昨天拜托你的事情怎么样了？”仍未命中。合成向量用于隔离验证，未证明回答质量。
+
+下一步建议先验证分支标识发放与回滚、长档延迟及无依据注入。项目执行约定（2026-12-13）：未经用户明确允许，开发、改动和回归只在本地进行。断连时等待本机恢复，不在云端继续开发。
+
+### R4 本地存档管理与世界线（2026-12-13 / implemented）
+
+目标为可选的本地存档管理器，支持新建、列出、手动快照、续玩和从快照独立分叉，自动向 ADR-031 传入身份。由可信应用管理存档目录，Kernel 保持世界事实的唯一写入权。原组合、未启用管理器的 CLI、现有数据库结构及两种离线升级行为保持不变。校验失败不发布新条目，不能覆盖源档。只改本台账、ADR-032-save-manager.md、src/adapters/save-manager*.ts、src/cli.ts 和 tests/save-manager*.test.ts。不改已冻结文件、依赖及用户既有测试。
+
+已实现 [ADR-032 本地存档与独立进度](ADR-032-save-manager.md)。通过 `npm.cmd start -- campus --saves` 进入独立存档目录，手动保存固定快照，读档创建新进度，续玩保留该进度的身份，重启默认回到上次选择。原单库入口保留，未自动导入旧档。采用 SQLite 完整备份与目录事务，向量索引按存档和分支隔离。未增加图形界面、世界线合并或外部调用。
+
+Windows 本地类型检查通过。存档、架构及向量定向测试 22/22 通过，其中新增存档测试 9 项。用临时 SQLite、离线模拟模型验证读书会约定前分叉、跨日、重启后的剧情与记忆隔离，另验证收据、坏档拒绝、并发、挂载与目录发布失败、行动提交后异常退出和 CLI。全量回归从 227/234 到 236/243，失败名单一致，7 项既有离线升级测试仍受 Windows 硬链接 EPERM 限制。全量验收尚未通过。
+
+下一步先在允许创建硬链接的本地环境复验离线升级，确认两类升级均能保留源档并在新副本重启。再用长存档测量完整快照的磁盘占用与读写时间，决定是否需要优化。
+
+### R4 本地存档升级与模块扩展（2026-12-13 / verified）
+
+本机基线 npm.cmd test 为 236/243，七项均在离线加装或剧情迁移发布时遇到 link EPERM。只扩展本地离线适配器与管理器。保留精确组合校验、原档、同目录无覆盖发布和旧接口。新增可显式选择的单条进度或快照升级，保留原世界线，验证独立分叉、重启、冲突与失败回退。模块替换、移除或旧状态格式变化无明确转换规则时拒绝。不得改动锁、内核、依赖、真实存档或原测试。
+
+范围为本台账、ADR-021、ADR-028、ADR-032、ADR-033-save-compatibility.md、src/adapters/{save-publication,save-upgrade,story-save-upgrade,save-manager,save-manager-storage,save-manager-upgrade}.ts 和 tests/save-compatibility.test.ts。验收包含本地类型、架构、原升级与新行为测试、全量回归。
+
+实现及接入见 [ADR-033](ADR-033-save-compatibility.md)。两种离线升级共用无覆盖发布逻辑。Windows 硬链接受限时可用系统 PowerShell 进行同卷不覆盖移动。管理器支持按编号将关闭的进度或手动快照升级为独立分支，保留原始记录和当前选择。显式续玩前不触发 GM 重试。已验证加装时钟、再加剧情标记、中间版本回退，两条路线分别升级、原档字节保留、拒绝坏档和错误组合、目录事务失败，以及双状态剧情专用转换。尚未做任意版本自动迁移、旧单库自动导入、前端升级按钮或长档性能评估。
+
+本机 Windows Node 24.15.0，类型检查及新增专项 5/5 通过。完整 npm.cmd test 从 236/243 提升至 248/248，零跳过，含架构与冻结文件校验。原七项硬链接受限导致的升级失败均已解决。测试使用隔离临时数据库。下一步用长期游玩样本测量完整快照耗时和占用，后续模块接入须验证升级后重启、旧组合回退与跨分支隔离。
+
+### R4 长期游玩与检索问法对照（2026-12-13 / verified）
+
+以刚通过的本机 248/248 为基线。限定本台账、tests/fixtures/recall-campus.ts、tests/long-memory.test.ts、tests/experiments/query-recall.ts 与 MEMORY_LONG_RUN.md。使用隔离临时存档和离线模型跑校园多日对白、跨日整理、提示词检查、存读档、分支隔离与耗时采样。复用本地 Recall Lab 已有样本和向量比较原句、拼接与有限话题补充。分开报告工程正确性和检索效果，实验不改变正式策略，不联网或使用真实存档，不改内核、锁及已有测试。
+
+结果见[长期记忆与检索问法测试](MEMORY_LONG_RUN.md)。本地 npm.cmd test 249/249，通过类型与架构检查。30 日、30 条同桌记忆、357 个事件，完成四个存档点重开、原始提示词片段核验和中途分支隔离。单独运行第 30 天快照 560 KiB，预热本地检索中位 5.8 ms。模型对白与认知评审为模拟，工程测试使用合成向量。
+
+另用 Recall Lab 预计算向量离线对照 48 个场景。每次拼前文会降低换题首位命中。仅对部分指代句补上文并调序，追问首位从 0/8 到 2/8，换题保持 17/24，无答案仍带出日记 4/16。实验未启用到正式游戏。下一步用未参与开发的多轮对话单独验证话题切换、权限和答案证据，再决定是否接入。
+
+### R4 CIF、记忆与他人画像审查（2026-12-13 / reviewed）
+
+以本地 249/249 为基线，审查角色可见证据、日记、认知检定、角色决策提示词及社交模型。用临时校园存档和受控评审检查自述、反例、对象隔离、跨日更正和存档重开，评估在现有 CIF 内分维度表示他人印象的可行性。范围仅本台账、CIF_SOCIAL_AUDIT.md、tests/fixtures/recall-campus.ts 和 tests/experiments/social-model-audit.ts。不改变正式游戏逻辑、冻结契约、存档格式与现有测试断言，不接真实服务。本轮为审查和可行性实验。
+
+审查见 [CIF 与他人画像](CIF_SOCIAL_AUDIT.md)。本地独立对照脚本验证同桌与管理员隔离、饮食印象修订、总体关系保持、重启和回档。复现截掉否定词的引文可通过预检、一次发言只索引首条自述和更正后历史自述并列。仅在临时配置用脚本指定独立口味印象，验证可进入同桌的决策请求，未上线画像功能。npm.cmd test 249/249，独立脚本不计入该数字。下一步优先处理引文完整性、一句话多项偏好与前后修正，再评估按场景筛选及真实模型行为。
+
+### R4 轻量世界日历（2026-12-14 / done）
+
+基线 npm.cmd test 249/249。复用世界时钟，独立组合模板、每周规则、日期差异和活动，仅投递当天简短公开安排。范围仅本台账、ADR-034-world-calendar.md、src/sdk/services/calendar.ts、src/plugins/calendar/index.ts、src/plugins/calendar-context/index.ts、src/worlds/calendar-campus.ts、src/cli.ts 和 tests/calendar.test.ts。验证普通上课日、校园祭、补休、跨日与读档、错误配置、依赖替换、上下文预算、命令行和全量回归。保持原世界、存档格式和冻结契约不变。
+
+已在独立 calendar-campus 组合完成 [轻量世界日历](ADR-034-world-calendar.md)。日历只读，例外可换模板或覆盖个别标志。CLI 跨午夜、补休、快照恢复与重启均已验证。离线 Pi 请求中，普通日和校园祭对应的整条 JSONL 分别长 162、200 个字符，预算不足则省略。npm.cmd test 256/256，含新增 7 项。地点通行、角色日程、动态改期和剧情触发尚未接入。下一步建议优先验证地点开放规则。
+
+### R4 地点模板与定时通行（2026-12-14 / done）
+
+基线 npm.cmd test 256/256。独立组合 place-campus，地点模板与差异配置、区域、日历标志与时段、预计抵达通行检查、离场、当前位置简短上下文和 CLI。复用时钟、日历、导航与原子组。允许范围仅本台账、ADR-035-place-access.md、src/sdk/services/places.ts、src/plugins/places/index.ts、src/plugins/place-context/index.ts、src/plugins/navigation/timed.ts、src/adapters/place-travel.ts、src/worlds/place-campus.ts、src/cli.ts、tests/places.test.ts。验证边界、跨日和读档、拒绝不产生事实、依赖替换、离线请求与原组合回归。不改冻结契约、原世界配置及存档格式。
+
+已完成独立组合 [地点模板与定时通行](ADR-035-place-access.md)。模板与地点差异、按抵达时间判断的开放规则、离场、移动中重开、当前场景的角色可见性和 CLI 读档已验证。npm.cmd test 265/265，重连后重跑地点专项 9/9。当前演示采用固定角色站位，尚未接入 NPC 日程。钥匙通行仅为待讨论设计，当前导航不读取持有信息。
+
+### R4 物品与背包（2026-12-14 / done）
+
+本地基线 npm.cmd test 265/265。独立组合 inventory-campus，按需实例化、模板差异、权属与持有、单层容器、获取与归还等交互、角色可见摘要、读档与回退。范围仅本台账、ADR-036-inventory.md、src/sdk/services/inventory.ts、src/plugins/inventory/、src/plugins/inventory-context/、src/adapters/inventory.ts、src/worlds/inventory-campus.ts、src/cli.ts、tests/inventory.test.ts。只写独立物品域，使用现有导航、存档和上下文；验证拒绝回滚、重放、存档重开与分支、依赖替换、模拟请求与全量回归。暂不实现生成分级、JEV、门锁、重量、容量及复杂嵌套。旧组合与冻结契约不变。
+
+已在独立 inventory-campus 组合完成 [物品与背包](ADR-036-inventory.md)。查看不落库，首次改变后保存差异，耗尽不重生。验证装包、丢下与找回、转交和赠送、借还、消耗、固定柜、存档重开和回档。离线模拟 Pi 验证观察与拾取候选、过期拒绝和按需的角色摘要。普通聊天尚未自动触发物品动作。旧地点存档可通过已有接口离线复制升级至 inventory-upgrade，仅追加物品域，原上下文绑定保持不变。未迁移玩家原档。新增物品专项 11/11，npm.cmd test 276/276，零跳过。另在临时存档按文档执行 CLI 试玩，成功归还小说并消耗新拾取的饮品。
+
+### R4 地点开放时段与情境判断（2026-12-14 / done）
+
+基线 npm.cmd test 276/276。正常进入和离场沿用现有时序，非开放时段允许模型根据玩家行动和已知事实提出一次性判断。只改本台账、ADR-035-place-access.md、ADR-037-passage-review.md、src/sdk/services/passage-review.ts、src/plugins/navigation/timed.ts、src/plugins/decision-pi/passage.ts、src/plugins/place-context/index.ts、src/adapters/place-travel.ts、src/worlds/passage-review.ts、src/cli.ts 和 tests/passage-review.test.ts。验证无模型回退、情境批准与拒绝、过期与取消、物品及场景边界、跨日、读档、独立替换和全量回归。无专门锁具规则，不改冻结契约和原存档，不调用真实模型。
+
+已在本地实现[非开放时段的情境判断](ADR-037-passage-review.md)。CLI 通过 --review 启用独立组合，常规通行与离场不调用模型。例外判断绑定本次起点、目的地、预期抵达时间与世界版本，结果只对本次出发生效。沿用物品持有信息，不引入门锁或钥匙专用规则。旧组合、原档和内核契约保留。原有地点及物品入口默认离线，未接入剧情长期许可或 NPC 同行判断。专项 7/7，npm.cmd test 283/283，零跳过。Pi 使用离线模拟，未调用真实付费模型。
+
 ## 变更审批
 
 - 世界内容新增加、功能插件兼容实现独立升级：不需要修改 kernel、已有 SDK 或其它插件；需替换与兼容测试。

@@ -1,18 +1,8 @@
 import type { PluginModule } from "../../sdk/index.ts";
 import { DAY_CLOCK_V1, type DayClockV1 } from "../../sdk/services/day-clock.ts";
-import { RECALL_CONTEXT_V1, RETRIEVAL_V1, type RecallQuery, type RetrievalV1 } from "../../sdk/services/recall.ts";
+import { RECALL_CONTEXT_V1, RETRIEVAL_V1, type RetrievalV1 } from "../../sdk/services/recall.ts";
 import type { ContextFragment, ContextSourceV1 } from "../../sdk/services/context.ts";
-
-/** Narrow deterministic interpretation of explicit logical dates; ambiguous dates stay unfiltered. */
-function dateFilter(text: string, today: number): Pick<RecallQuery, "day" | "overview"> | null {
-  const days = new Set<number>();
-  for (const m of text.normalize("NFKC").matchAll(/第\s*(\d+)\s*[日天]/g)) days.add(Number(m[1]));
-  for (const [word, offset] of [["今天", 0], ["昨天", 1], ["前天", 2]] as const) if (text.includes(word)) days.add(today - offset);
-  if (days.size !== 1) return {};
-  const day = [...days][0];
-  if (!Number.isSafeInteger(day) || day < 1 || day > today) return null;
-  return { day, overview: /发生了什么|做了什么|经历了什么|日记|回顾|总结|概览|过得怎么样/.test(text) };
-}
+import { dateFilter } from "../../sdk/services/vector-recall.ts";
 
 export const memoryRecallContext: PluginModule = { id: "memory-recall-context", version: "1.0.0", inject: [RETRIEVAL_V1, DAY_CLOCK_V1], provides: [RECALL_CONTEXT_V1], apply(ctx, config) {
   if (config !== null) throw Error("recall_context_config_invalid");

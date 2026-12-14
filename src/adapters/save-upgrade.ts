@@ -1,18 +1,12 @@
-import { chmodSync, linkSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { boot } from "../host/boot.ts";
 import type { WorldProfile } from "../sdk/index.ts";
 import { planAdditiveSaveUpgrade, requireSaveComposition } from "./save-upgrade-preview.ts";
+import { publishSave, requireFreePath } from "./save-publication.ts";
 
 type Plan = ReturnType<typeof planAdditiveSaveUpgrade>;
-
-function requireFreePath(path: string) {
-  // An orphaned journal could be picked up by SQLite when the new save is opened.
-  for (const suffix of ["", "-journal", "-wal", "-shm"]) {
-    if (lstatSync(path + suffix, { throwIfNoEntry: false })) throw Error("save_upgrade_destination_exists");
-  }
-}
 
 async function checkBoot(profile: WorldProfile, path: string) {
   const host = await boot(profile, path);
@@ -80,7 +74,7 @@ export async function upgradeAdditiveSave(sourcePath: string, destinationPath: s
   }
   const oldPath = resolve(sourcePath), path = resolve(destinationPath);
   const plan = planAdditiveSaveUpgrade(source, target);
-  requireFreePath(path);
+  requireFreePath(path, "save_upgrade_destination_exists");
   const directory = mkdtempSync(join(dirname(path), ".worldseed-save-upgrade-"));
   const copyPath = join(directory, "copy.sqlite");
   const sourceTemplate = join(directory, "source-template.sqlite"), targetTemplate = join(directory, "target-template.sqlite");
@@ -97,14 +91,7 @@ export async function upgradeAdditiveSave(sourcePath: string, destinationPath: s
     await checkBoot(target, copyPath);
 
     chmodSync(copyPath, 0o600);
-    requireFreePath(path);
-    try {
-      // A same-filesystem link publishes atomically and never replaces a competing destination.
-      linkSync(copyPath, path);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") throw Error("save_upgrade_destination_exists");
-      throw error;
-    }
+    await publishSave(copyPath, path, "save_upgrade_destination_exists");
     return { ...plan, path, addedNamespaces };
   } finally { rmSync(directory, { recursive: true, force: true }); }
 }

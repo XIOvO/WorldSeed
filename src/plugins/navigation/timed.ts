@@ -1,4 +1,5 @@
 import { DOMAIN_REGISTRY, domainRegistry, object, string, type Json, type PluginModule } from "../../sdk/index.ts";
+import { PLACES_V1, PASSAGES_V1, type PlacesV1, type PassagesV1, type Passage } from "../../sdk/services/places.ts";
 import { LOCATION_V1, type LocationV1 } from "../../sdk/services/location.ts";
 import { TRAVEL_V1, type TravelRoute, type TravelV1 } from "../../sdk/services/timed-action.ts";
 import { WORLD_CLOCK_V1, type WorldClockV1 } from "../../sdk/services/world-clock.ts";
@@ -6,21 +7,26 @@ import {ACTIVITY_CLOCK_V1,type ActivityClockV1,type ActivityCompletionV1} from "
 import {TRAVEL_ACTIVITY_V1,type TravelActivityV1} from "../../sdk/services/travel-activity.ts";
 import { NPC_NAVIGATION_V1, type NpcNavigationV1, type NpcTrip } from "../../sdk/services/schedule.ts";
 import { OPENING_NAVIGATION_V1 } from "../../sdk/services/opening.ts";
-import { PREPARED_REGISTRY } from "../../sdk/services/prepared.ts";
+import { PASSAGE_REVIEW_V1, REVIEWED_DEPARTURE, NAVIGATION_COMPLETION_V1 } from "../../sdk/services/passage-review.ts";
+import { PREPARED_REGISTRY, type PreparedRegistry } from "../../sdk/services/prepared.ts";
 import { mountOpeningPlacement, openingPlacementEvent } from "./opening.ts";
-export const NAVIGATION_COMPLETION_V1="world.activity-completion.navigation.v1";
+export { NAVIGATION_COMPLETION_V1 };
 
 /** Separate cold owner: no instantaneous move.go or duplicate location state. */
-function makeTimedNavigation(generic=false, independent=false, opening=false):PluginModule{return {
-  id:"navigation",version: opening ? (independent ? "4.1.0" : "3.1.0") : independent?"4.0.0":generic?"3.0.0":"2.0.0",
-  inject:[DOMAIN_REGISTRY,WORLD_CLOCK_V1,...(generic?[ACTIVITY_CLOCK_V1]:[]), ...(opening?[PREPARED_REGISTRY]:[])],
-  provides:[LOCATION_V1,TRAVEL_V1,...(generic?[NAVIGATION_COMPLETION_V1,TRAVEL_ACTIVITY_V1]:[]),...(independent?[NPC_NAVIGATION_V1]:[]), ...(opening?[OPENING_NAVIGATION_V1]:[])],apply(ctx,config){
+function makeTimedNavigation({ generic = false, independent = false, opening = false, gated = false, review = false } = {}): PluginModule {
+  return {
+  id:"navigation",version: review ? "3.3.0" : gated ? "3.2.0" : opening ? (independent ? "4.1.0" : "3.1.0") : independent?"4.0.0":generic?"3.0.0":"2.0.0",
+  inject:[DOMAIN_REGISTRY,WORLD_CLOCK_V1,...(gated?[PLACES_V1]:[]),...(generic?[ACTIVITY_CLOCK_V1]:[]), ...(opening || review ? [PREPARED_REGISTRY] : []), ...(review ? [PASSAGE_REVIEW_V1] : [])],
+  provides:[LOCATION_V1,TRAVEL_V1,...(gated?[PASSAGES_V1]:[]),...(generic?[NAVIGATION_COMPLETION_V1,TRAVEL_ACTIVITY_V1]:[]),...(independent?[NPC_NAVIGATION_V1]:[]), ...(opening?[OPENING_NAVIGATION_V1]:[])],apply(ctx,config){
   const c=object(config),graph=object(c.locations),times=object(c.durations),initial=string(c.start),positions=object(c.positions);
   const clock=ctx.get(WORLD_CLOCK_V1) as WorldClockV1;
+  const places = gated ? ctx.get(PLACES_V1) as PlacesV1 : undefined;
   const activityClock=generic?ctx.get(ACTIVITY_CLOCK_V1) as ActivityClockV1:undefined;
   if(!Object.hasOwn(graph,initial))throw Error("travel_config_invalid");
   for(const [from,exits] of Object.entries(graph)){
     if(!from.trim()||from.length>48||from.startsWith("travel:")||!Array.isArray(exits)||new Set(exits).size!==exits.length||exits.some(to=>typeof to!=="string"||!Object.hasOwn(graph,to)))throw Error("travel_config_invalid");
+    const exit = places?.exitOf(from);
+    if (exit && !exits.includes(exit)) throw Error("place_exit_unreachable");
     const row=object(times[from]);
     if(exits.some(to=>{const n=row[String(to)];return typeof n!=="number"||!Number.isSafeInteger(n)||n<1||n>86400;}))throw Error("travel_config_invalid");
   }
@@ -30,7 +36,25 @@ function makeTimedNavigation(generic=false, independent=false, opening=false):Pl
   const trips=(s:Json)=>independent?object(object(s).npcTrips):{};
   const visible=(s:Json)=>{const r=route(s);return r?(r.companion?[r.companion]:[]):Object.keys(object(object(s).positions)).filter(a=>object(object(s).positions)[a]===at(s)&&!Object.hasOwn(trips(s),a)).sort();};
   const edgeDuration=(from:string,to:string)=>{const exits=graph[from];if(!Array.isArray(exits)||!exits.includes(to))throw Error("destination_unreachable");return Number(object(times[from])[to]);};
-  const duration=(s:Json,to:string)=>{if(route(s))throw Error("destination_unreachable");return edgeDuration(at(s),to);};
+  function passage(from: string, to: string, catalog: PlacesV1): Passage {
+    const seconds = edgeDuration(from, to);
+    const { status, hours, date, time } = catalog.at(to, seconds);
+    return { destination: to, seconds, arrival: { date, time, status, hours },
+      allowed: status === "open" || catalog.exitOf(from) === to };
+  }
+  function paths(s: Json, catalog: PlacesV1) {
+    if (route(s)) return [];
+    const from = at(s);
+    return (graph[from] as string[]).map(to => passage(from, to, catalog));
+  }
+  function duration(s: Json, to: string) {
+    if (route(s)) throw Error("destination_unreachable");
+    if (!places) return edgeDuration(at(s), to);
+    // The departure command rechecks this after earlier steps (e.g. speech) in the same transaction.
+    const path = passage(at(s), to, places);
+    if (!path.allowed) throw Error("place_closed");
+    return path.seconds;
+  }
   function npcBoundary(s: Json, p: Json) {
     const request = object(p), trip = object(request.trip), actor = string(trip.actor), id = string(trip.id);
     const from = string(trip.from), to = string(trip.to), start = trip.start, end = trip.end;
@@ -50,14 +74,17 @@ function makeTimedNavigation(generic=false, independent=false, opening=false):Pl
     if (saved.start !== start || saved.end !== end || saved.from !== from || saved.to !== to) throw Error("npc_trip_mismatch");
     return [{ type: "move.npc-arrived", payload: { ...payload, at: end } }];
   }
+  function departure(s: Json, to: string, id: string, companion: Json, seconds: number) {
+    const now = clock.view();
+    if (now.activity?.id !== id || now.activity.endSecond !== now.second + seconds) throw Error("travel_clock_mismatch");
+    if (activityClock && activityClock.view().activity?.completionService !== NAVIGATION_COMPLETION_V1) throw Error("travel_clock_mismatch");
+    return [{ type: "move.departed", payload: { id, from: at(s), to, companion, endSecond: now.activity.endSecond } }];
+  }
   const domain=domainRegistry(ctx).register({namespace:"move",initial:{location:initial,positions,route:null,...(independent?{npcTrips:{}}:{}),...(opening?{openingPlaced:false}:{})},commands:{
     "move.depart":(s,p)=>{const x=object(p),to=string(x.destination),id=string(x.id),companion=x.companion;
       if (object(s).openingPlaced === false) throw Error("opening_required");
       if(companion!==null&&(typeof companion!=="string"||!visible(s).includes(companion)))throw Error("companion_unavailable");
-      const seconds=duration(s,to),now=clock.view();
-      if(now.activity?.id!==id||now.activity.endSecond!==now.second+seconds)throw Error("travel_clock_mismatch");
-      if(activityClock&&activityClock.view().activity?.completionService!==NAVIGATION_COMPLETION_V1)throw Error("travel_clock_mismatch");
-      return [{type:"move.departed",payload:{id,from:at(s),to,companion,endSecond:now.activity.endSecond}}];},
+      return departure(s, to, id, companion, duration(s, to));},
     "move.finish":(s,p)=>{const r=route(s),now=clock.view();if(!r||object(p).id!==r.id||now.activity||now.second!==r.endSecond)throw Error("travel_clock_mismatch");return [{type:"move.arrived",payload:{from:r.from,to:r.to,companion:r.companion,id:r.id}}];},
     ...(independent ? { "move.npc-boundary": npcBoundary } : {}),
   },reducers:{
@@ -75,9 +102,31 @@ function makeTimedNavigation(generic=false, independent=false, opening=false):Pl
     } : {}),
   }});
   ctx.effect(()=>domain.dispose);
+  if (review && places) {
+    // Only a prepared travel group may use an exception. Recheck the exact edge and arrival inside the transaction.
+    const release = (ctx.get(PREPARED_REGISTRY) as PreparedRegistry).register(REVIEWED_DEPARTURE, (s, input, candidate) => {
+      const req = object(input);
+      if (candidate !== "allow" || route(s) || at(s) !== req.origin || object(s).openingPlaced === false)
+        throw Error("passage_review_invalid");
+      const path = passage(at(s), string(req.destination), places);
+      if (path.allowed || path.seconds !== req.seconds || path.arrival.date !== req.date || path.arrival.time !== req.time
+        || path.arrival.status !== req.status) throw Error("passage_review_stale");
+      return departure(s, path.destination, string(req.id), null, path.seconds);
+    });
+    ctx.effect(() => release);
+  }
   if (opening) mountOpeningPlacement(ctx, graph, domain.read);
   const current=()=>{const s=domain.read(),r=route(s);return r?`travel:${r.from}→${r.to} (${r.id})`:at(s);};
-  ctx.provide(LOCATION_V1,{current,view(){const s=domain.read();return {location:current(),exits:route(s)?[]:[...(graph[at(s)] as string[])]};}} satisfies LocationV1);
+  if (places) ctx.provide(PASSAGES_V1, {
+    current() { const s = domain.read(); return route(s) ? null : places.at(at(s)); },
+    paths: () => paths(domain.read(), places),
+  } satisfies PassagesV1);
+  ctx.provide(LOCATION_V1, { current, view() {
+    const s = domain.read();
+    const exits = places ? paths(s, places).filter(p => p.allowed).map(p => p.destination)
+      : route(s) ? [] : [...(graph[at(s)] as string[])];
+    return { location: current(), exits };
+  } } satisfies LocationV1);
   ctx.provide(TRAVEL_V1,{route:()=>route(domain.read()),visible:()=>visible(domain.read()),duration:to=>duration(domain.read(),to)} satisfies TravelV1);
   if (independent) ctx.provide(NPC_NAVIGATION_V1, { duration: edgeDuration, position(actor) {
     const s = domain.read(), map = object(object(s).positions);
@@ -91,7 +140,9 @@ function makeTimedNavigation(generic=false, independent=false, opening=false):Pl
   ctx.provide(TRAVEL_ACTIVITY_V1,{start(id,to){return {id,label:`Travel to ${to}`,seconds:duration(domain.read(),to),completionService:NAVIGATION_COMPLETION_V1};}} satisfies TravelActivityV1);}
 }};}
 export const timedNavigation=makeTimedNavigation();
-export const activityNavigation=makeTimedNavigation(true);
-export const independentActivityNavigation=makeTimedNavigation(true,true);
-export const openingActivityNavigation = makeTimedNavigation(true, false, true);
-export const openingIndependentActivityNavigation = makeTimedNavigation(true, true, true);
+export const activityNavigation=makeTimedNavigation({ generic: true });
+export const reviewedNavigation = makeTimedNavigation({ generic: true, gated: true, review: true });
+export const placeNavigation = makeTimedNavigation({ generic: true, gated: true });
+export const independentActivityNavigation=makeTimedNavigation({ generic: true, independent: true });
+export const openingActivityNavigation = makeTimedNavigation({ generic: true, opening: true });
+export const openingIndependentActivityNavigation = makeTimedNavigation({ generic: true, independent: true, opening: true });
