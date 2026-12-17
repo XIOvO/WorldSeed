@@ -1,4 +1,6 @@
-# CIF v0.2 → World Seed：R3.2 审查与适配约束
+# CIF 与 World Seed 的适配记录
+
+当前可选的 CIF v0.4 运行视图见第 9 节，轻量角色状态见第 10 节。第 1–8 节保留 R3 阶段的 v0.2 审查与演进依据。
 
 状态：R3.2 已审查的首版适配设计；只冻结最小边界与下一轮验收，不代表人格、记忆或更新代码已经运行。CIF 是可替换的具体认知模型，不是 Kernel 或公共 SDK 的必备类型系统。
 
@@ -107,3 +109,64 @@ R3.5.2 补充：[ADR-007](ADR-007-joint-identity-check.md)，v4 共享独立无�
 R3.6 实验：[CIF 长期连续性与角色还原评估](R3_6_CIF_EVALUATION.md)。轻量30日全链通过；合法认知积累超过128个source片段阻断决策（P1）；当前即时情绪/目标/行为解释链尚缺明确接线，真实模型质量未验。77/77 含故障复现，不代表R3.6验收通过。
 
 保留旧 L0 客观历史、L1 情节、L2 跨场景认知、L3 人格演化；工作记忆是当前获权信息的有界观察，不等同于完整 log。用户已确认在 L1 增加多粒度、线索触发、重要性/可提取性分离，以及独立 Retrieval/RAG、Activation、多样性重排序等可替换机制。L2/L3 更新 CIF 而非维护单独重复真相。R3.4.1 通过 [ADR-002](ADR-002-evidence-replay.md) 先实现对白获权证据、可重放 cursor、失败恢复；只保存听到的原话与 speaker、recipient、location、sourceSequence/type/commandId，不自动判断真实性、生成记忆、估算情绪或改变人格。未来 R3.4.2 建立角色独立 L1 和真实来源关联，R3.4.3 检索/激活/多样性，R3.4.4 多粒度回忆/遗忘与线索，R3.5 L2/L3。无需每句对白调用模型；未获得的信息不允许从全局事实或向量库为角色回溯。
+
+## 9. CIF v0.4 运行视图（2026-12-16）
+
+依据用户提供的 CIF v0.4 同步修订稿、创作指南 §6.2 及实例附录 B。采用人工筛选、按角色授权的结构化资料。仓库只带原创校园示例，不读取整份 Markdown 或原作语料。这里的 0.4 是人物规范版本，与插件实现的主版本独立。
+
+### 启用与回退
+
+- 首次登场示例见 [cif04-campus.ts](src/worlds/cif04-campus.ts)。在使用 characterActivationCampus 的应用入口，用相同的决策、解释、日记、评审和审核 provider 调用 `cif04Campus(decision, interpreter, generator, reviewer, auditor)`，再将返回值传给 `openPlayerWorld`。决策端需要消费 ContextV1，例如启用上下文的 piDecision。原 CLI 和 Rule 固定答复保持原行为。
+- 其他世界完成组合后可调用 `withCif04(base, profiles)`。适用于支持这一配置的 character-cif 有界检索、事件及首次激活组合（v5、v6、v7）。未列入 profiles 的角色继续走原逻辑。新增配置由原有组合指纹保护，使用独立存档。回退时以原组合重开原档，不在两个组合间共用档案或自动迁移。
+- 角色的原始 entries 继续存放可修订的 Identity、Epistemic、Belief 与 Social。L0 表示该角色获权的证据，客观 History 另由世界持有。L1 日记与检索路径不变。新配置只读，不在状态中另存人物副本。
+
+### 编写与调用
+
+在 [profile04.ts](src/plugins/character-cif/profile04.ts) 定义的 Cif04Profile 中，每名角色填写 actorId、references 和 social。所有可用信息必须由作者先按当前时间点和角色权限筛选，尤其要清理既有 entries 与旧 profile 中的重复透露。来源校验保证引用属于本角色，无法判断文字描述是否真实、是否暗含未来信息。
+
+| 数据 | 处理方式 |
+| --- | --- |
+| references | 仅 use 为 actor 的条目进入组合。latent、pending、audit 在装配前排除。basis 为 inferred 的内容保留推断标记。sourceIds 必须来自角色基线 |
+| preferences、knowledge、competence | 分别表达相对稳定的偏好、知识边界与能力条件。不能用来授权行动或保证成功 |
+| expressive-style、event-response | 作为表达及情境评价参考，不要求逐步输出心理过程。首轮不启用逐字语料 |
+| cues | 空数组表示常备候选，其余按本轮玩家输入或地点匹配，采用 NFKC 规范化后不区分大小写的子串匹配。每角色最多 32 条运行参考，每条至多 1000 字符。作为可省略动态片段，按预算取舍，不进入日记的认知材料 |
+| social | entryId 引用原有 social 条目，facet 可选画像、主观解释、关系、他人视角推测、期待。每个维度可关联同一对象的不同条目。输出沿用当前文本及版本，跨日修订后无须重写配置 |
+| recognition | known 允许按已认识的在场对象、对象名或提示词召回。topic-only 仅允许本轮话题命中配置线索。无标注时只按玩家对象或名字匹配。先筛选再排名，返回未授权候选会失败。该规则仅作用于 Social 召回，不负责匿名化场景可见 ID、其他观察或历史 |
+
+未激活角色不会提前得到这些片段。此轮没有增加长期偏好修订策略、跨场景心理状态、动态身份识别或语料检索。若需持续更新，先确定状态归属、失效条件、读档与证据语义。真实人物表现仍待独立模型实验。
+
+本地专项可运行 `node --test tests/cif04.test.ts tests/character-activation.test.ts`。覆盖模拟 Pi 实际输入、预算、角色隔离、非法配置、召回伪造、首次激活、关系修订、兼容替换与旧档保护。
+
+## 10. 可选的当前角色状态（2026-12-16）
+
+[ADR-038](ADR-038-character-state.md) 在第 9 节基础上接入单人和多人对白。角色状态可跨场景、跨日和重开继续生效。它只提供主观背景，不替代世界事实、CIF 认知演化、活动时钟和地点规则。
+
+### 使用方式
+
+对现有已注入供应方的程序入口，选用 [piCharacterDecision](src/plugins/decision-pi/index.ts)，再把最终的声明式对白组合传给 [withCharacterState](src/worlds/character-state.ts)。保留原模型绑定、记忆和审核配置。例如在已有应用装配函数中：
+
+```ts
+const decision = { module: piCharacterDecision(binding), config: modelConfig };
+const campus = cif04Campus(decision, interpreter, generator, reviewer, auditor);
+const world = withCharacterState(campus);
+const game = await openPlayerWorld(world, newSavePath);
+```
+
+需要群聊中后说话者看到前面草拟的公开台词时，使用 `withCharacterState(withContinuousGroupDialogue(campus))`。独立决策供应方也可按 [CharacterReplyV1](src/sdk/services/character-state.ts) 返回候选，同时保留普通 DecisionV1。默认 CLI 不启用该组合。使用独立存档路径，退回旧组合时重开原档。
+
+### 写入、读取与限度
+
+每人七个可选项，各保留一个简短结论。attention 表示注意对象，emotion 表示情绪，need 表示当前需求压力，goal 表示目标，intention 表示意图，plan 表示未完成计划，body 表示主观身体感受。输出变化示例：
+
+```json
+{
+  "emotion": { "text": "刚才有点不自在", "ttlSeconds": 600 },
+  "plan": { "text": "看完手头这一章", "phase": "paused" }
+}
+```
+
+未提及的项保持原时间，空对象不写入，null 清除。每项文字上限 240 个 UTF-16 代码单元。计划用 active 或 paused，可由后续决策恢复或清除。ttlSeconds 以提交后的游戏时间计算，未设时持续到主动更新。当前上下文只提供仍有效的项与经过时间，已过期项不再提供，后续同角色写入时清理。没有后台轮询或固定情绪分值。
+
+声明式对白每位发言者在同一次决策中返回回复和状态变化。状态随对白、耗时一起提交，不能在多人草稿、公开对白、对外行动收据或 L1 证据里读取该字段。原始存档和内部事件日志含私有数据，仅限可信宿主读取。代码不能证明模型不会把隐私写进公开台词，真实模型的表达边界仍需评估。
+
+首版不自动执行计划，不主动生成离场经历。导航邀请、纯等待及其余非对白动作不会创建心理变化。可通过 `node --test tests/character-state.test.ts` 复现离线验收。

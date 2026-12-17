@@ -1,3 +1,4 @@
+import { playerLayout } from "./cif-store.ts";
 import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
@@ -8,8 +9,10 @@ import { publishSave, requireFreePath } from "./save-publication.ts";
 
 type Plan = ReturnType<typeof planAdditiveSaveUpgrade>;
 
-async function checkBoot(profile: WorldProfile, path: string) {
-  const host = await boot(profile, path);
+async function checkBoot(profile: WorldProfile, path: string, storage?: string) {
+  const layout = storage ? playerLayout(profile) : undefined;
+  if (layout?.id !== storage) throw Error("storage_incompatible");
+  const host = await boot(profile, path, layout);
   await host.close();
 }
 
@@ -85,10 +88,16 @@ export async function upgradeAdditiveSave(sourcePath: string, destinationPath: s
       await backup(old, copyPath);
     } finally { old.close(); }
 
-    await checkBoot(source, sourceTemplate);
-    await checkBoot(target, targetTemplate);
+    const staged = new DatabaseSync(copyPath, { readOnly: true });
+    let storage: string | undefined;
+    try {
+      const marker = staged.prepare("SELECT value FROM meta WHERE key='storage'").get();
+      if (marker) storage = String(marker.value);
+    } finally { staged.close(); }
+    await checkBoot(source, sourceTemplate, storage);
+    await checkBoot(target, targetTemplate, storage);
     const addedNamespaces = appendInitialState(copyPath, targetTemplate, plan, originalNamespaceLayout(sourceTemplate, plan));
-    await checkBoot(target, copyPath);
+    await checkBoot(target, copyPath, storage);
 
     chmodSync(copyPath, 0o600);
     await publishSave(copyPath, path, "save_upgrade_destination_exists");

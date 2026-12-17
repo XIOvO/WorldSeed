@@ -1,3 +1,4 @@
+import { PERCEPTION_V1, projectObservation, type PerceptionV1 } from "../../sdk/services/perception.ts";
 import { object, type PluginModule } from "../../sdk/index.ts";
 import { normalizeAgentObservation } from "../../sdk/services/agent.ts";
 import { CONTEXT_V1, type ContextFragment, type ContextQuery, type ContextSourceBinding, type ContextSourceV1, type ContextV1 } from "../../sdk/services/context.ts";
@@ -24,9 +25,10 @@ function choose(rows: Row[], budget: number) {
 }
 
 /** Explicit Cordis dependency list; no new registry or world-specific branches. */
-export function contextBuilder(bindings: readonly ContextSourceBinding[]): PluginModule {
+export function contextBuilder(bindings: readonly ContextSourceBinding[], perceived = false): PluginModule {
   const sources = bindings.map(b => ({ service: b.service, scope: b.scope }));
-  return { id: "context-builder", version: "1.0.0", inject: sources.map(s => s.service), provides: [CONTEXT_V1], apply(ctx, config) {
+  return { id: "context-builder", version: "1.0.0", inject: [...sources.map(s => s.service), ...(perceived ? [PERCEPTION_V1] : [])], provides: [CONTEXT_V1], apply(ctx, config) {
+    const perception = perceived ? ctx.get(PERCEPTION_V1) as PerceptionV1 : undefined;
     const settings = object(config);
     if (sources.length > 32 || new Set(sources.map(s => s.service)).size !== sources.length || sources.some(s => !/^world\.context-source\.[a-z0-9-]+\.v1$/.test(s.service) || (s.scope !== "public" && s.scope !== "actor")) || JSON.stringify(settings.sources) !== JSON.stringify(sources)) throw Error("context_sources_invalid");
     const budget = (key: string, fallback: number, max: number) => {
@@ -38,7 +40,8 @@ export function contextBuilder(bindings: readonly ContextSourceBinding[]): Plugi
     if (publicBudget + actorBudget + dynamicBudget + header.length > 180_000) throw Error("context_budget_invalid");
     const resolved = sources.map(s => ({ ...s, source: ctx.get(s.service) as ContextSourceV1 }));
     const service: ContextV1 = { build(observation, actions) {
-      const input = normalizeAgentObservation(observation);
+      const raw = normalizeAgentObservation(observation);
+      const input = perception ? projectObservation(perception.view(raw.self.id), raw) : raw;
       const projectedActions = actions.map(a => ({ id: a.id, description: a.description, fields: a.fields.map(f => ({ name: f.name, description: f.description, maxLength: f.maxLength })) }));
       // Mandatory current input is reserved first; optional fragments cannot displace it.
       const tail = JSON.stringify({ observation: { self: { id: input.self.id }, scene: input.scene, playerText: input.playerText, recentPublicDialogue: input.recentPublicDialogue, provisionalDialogue: input.provisionalDialogue }, actions: projectedActions }) + "\n";

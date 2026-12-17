@@ -28,6 +28,32 @@ interface GroupRecord {
   signal?: AbortSignal; expires: number; cancelled: boolean;
 }
 
+/** Trusted application code only. Synchronous, transaction-bound, never injected into plugins. */
+export interface StateCodec {
+  write(db: DatabaseSync, previous: Json | undefined, next: Json): Json;
+  read(db: DatabaseSync, header: Json): Json;
+}
+export interface StateLayout {
+  readonly id: string;
+  readonly schema: string;
+  readonly version: number;
+  readonly codecs: ReadonlyMap<string, StateCodec>;
+}
+
+export function encodeState(db: DatabaseSync, codec: StateCodec, previous: Json | undefined, next: Json) {
+  if (!db.isTransaction) throw Error("storage_transaction_required");
+  return canonical({ header: codec.write(db, previous, next), digest: fingerprint(next) });
+}
+export function decodeState(db: DatabaseSync, codec: StateCodec, value: unknown): Json {
+  const record = decode(value);
+  if (!record || typeof record !== "object" || Array.isArray(record) || !Object.hasOwn(record, "header"))
+    throw Error("storage_header_invalid");
+  const state = codec.read(db, record.header);
+  const encoded = canonical(state);
+  if (createHash("sha256").update(encoded).digest("hex") !== record.digest) throw Error("storage_integrity_failed");
+  return decode(encoded);
+}
+
 /** Only state/command/event transaction machinery. No domain-specific imports. */
 export class Kernel {
   private readonly db: DatabaseSync;
@@ -39,15 +65,28 @@ export class Kernel {
   private closed = false;
   private busy = false;
 
-  constructor(path: string, composition: string) {
+  private readonly layout?: StateLayout;
+  // Compare DB headers on every access. Rollback restores the previous header; external writes
+  // invalidate even an unchanged header. Decode a fresh object for each caller.
+  private readonly snapshots = new Map<string, { header: string; generation: number; json: string }>();
+  constructor(path: string, composition: string, layout?: StateLayout) {
     this.db = new DatabaseSync(path);
     try {
+      this.db.exec("PRAGMA foreign_keys=ON");
       // Existing stores must match before DDL, initialization or world writes.
       const hasMeta = this.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='meta'").get();
       if (hasMeta) {
         const stored = this.db.prepare("SELECT value FROM meta WHERE key='composition'").get();
         if (stored?.value !== composition) throw new Error("composition_incompatible");
+        const marker = this.db.prepare("SELECT value FROM meta WHERE key='storage'").get();
+        if (marker) {
+          if (!layout || marker.value !== layout.id ||
+              this.db.prepare("PRAGMA user_version").get()!.user_version !== layout.version)
+            throw Error("storage_incompatible");
+          this.layout = layout;
+        } else if (this.db.prepare("PRAGMA user_version").get()!.user_version !== 0) throw Error("storage_incompatible");
       } else {
+        this.layout = layout;
         if (this.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").get()) throw new Error("save_unrecognized");
         this.db.exec("BEGIN IMMEDIATE");
         try {
@@ -56,6 +95,12 @@ export class Kernel {
             CREATE TABLE events(sequence INTEGER PRIMARY KEY,command_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL) STRICT;
             CREATE TABLE receipts(id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,value TEXT NOT NULL) STRICT;`);
           this.db.prepare("INSERT INTO meta VALUES('composition',?)").run(composition);
+          if (layout) {
+            this.db.exec(layout.schema);
+            if (this.db.prepare("PRAGMA user_version").get()!.user_version !== layout.version)
+              throw Error("storage_incompatible");
+            this.db.prepare("INSERT INTO meta VALUES('storage',?)").run(layout.id);
+          }
           this.db.exec("COMMIT");
         } catch (error) { this.db.exec("ROLLBACK"); throw error; }
       }
@@ -91,7 +136,16 @@ export class Kernel {
     try {
       const existing = this.db.prepare("SELECT namespace FROM state").all().map(row => String(row.namespace));
       if (existing.length && (existing.length !== this.domains.size || existing.some(name => !this.domains.has(name)))) throw new Error("domain_set_incompatible");
-      for (const [name, domain] of this.domains) this.db.prepare("INSERT OR IGNORE INTO state VALUES(?,?)").run(name, canonical(domain.initial));
+      if (this.layout && this.db.prepare("PRAGMA foreign_key_check").get()) throw Error("storage_foreign_key_failed");
+      if (!existing.length && this.db.prepare("SELECT 1 FROM events LIMIT 1").get()) throw Error("domain_set_incompatible");
+      for (const [name, domain] of this.domains) {
+        const codec = this.layout?.codecs.get(name);
+        if (!existing.length) {
+          const value = codec ? encodeState(this.db, codec, undefined, domain.initial) : canonical(domain.initial);
+          this.db.prepare("INSERT INTO state VALUES(?,?)").run(name, value);
+        }
+        if (codec) this.read(name);
+      }
       this.db.exec("COMMIT"); this.ready = true;
     } catch (error) { this.db.exec("ROLLBACK"); throw error; }
   }
@@ -99,7 +153,18 @@ export class Kernel {
   private read(namespace: string): Json {
     if (this.closed || !this.domains.has(namespace)) throw new Error("domain_unavailable");
     const row = this.db.prepare("SELECT value FROM state WHERE namespace=?").get(namespace);
-    return row ? decode(row.value) : decode(canonical(this.domains.get(namespace)!.initial));
+    const codec = this.layout?.codecs.get(namespace);
+    if (!row) {
+      if (this.ready) throw Error("domain_state_missing");
+      return decode(canonical(this.domains.get(namespace)!.initial));
+    }
+    if (!codec) return decode(row.value);
+    const header = String(row.value), generation = Number(this.db.prepare("PRAGMA data_version").get()!.data_version);
+    const snapshot = this.snapshots.get(namespace);
+    if (snapshot?.header === header && snapshot.generation === generation) return decode(snapshot.json);
+    const state = decodeState(this.db, codec, header);
+    this.snapshots.set(namespace, { header, generation, json: JSON.stringify(state) });
+    return state;
   }
 
   private available() {
@@ -221,14 +286,23 @@ export class Kernel {
   private applyCandidates(id: string, namespace: string, domain: DomainDefinition, current: Json, candidates: readonly Candidate[]): Event[] {
     if (!Array.isArray(candidates) || candidates.length === 0) throw new Error("candidate_required");
     const events: Event[] = [];
+    const previous = current;
+    let encoded = "";
     for (const candidate of candidates) {
       if (!belongs(namespace, candidate.type) || !Object.hasOwn(domain.reducers, candidate.type)) throw new Error("event_owner_mismatch");
       const payload = decode(canonical(candidate.payload));
-      current = decode(canonical(domain.reducers[candidate.type](structuredClone(current), structuredClone(payload))));
+      encoded = canonical(domain.reducers[candidate.type](structuredClone(current), structuredClone(payload)));
+      current = decode(encoded);
       const inserted = this.db.prepare("INSERT INTO events(command_id,type,payload) VALUES(?,?,?)").run(id, candidate.type, canonical(payload));
       events.push({ sequence: Number(inserted.lastInsertRowid), commandId: id, type: candidate.type, payload });
     }
-    this.db.prepare("UPDATE state SET value=? WHERE namespace=?").run(canonical(current), namespace);
+    const codec = this.layout?.codecs.get(namespace);
+    const value = codec ? canonical({ header: codec.write(this.db, previous, current),
+      digest: createHash("sha256").update(encoded).digest("hex") }) : encoded;
+    if (this.db.prepare("UPDATE state SET value=? WHERE namespace=?").run(value, namespace).changes !== 1)
+      throw Error("domain_state_missing");
+    if (codec) this.snapshots.set(namespace, { header: value, json: encoded,
+      generation: Number(this.db.prepare("PRAGMA data_version").get()!.data_version) });
     return events;
   }
 
@@ -273,5 +347,5 @@ export class Kernel {
     if (this.closed) throw new Error("kernel_unavailable");
     return this.db.prepare("SELECT * FROM events ORDER BY sequence").all().map(row => ({ sequence: Number(row.sequence), commandId: String(row.command_id), type: String(row.type), payload: decode(row.payload) }));
   }
-  close() { if (!this.closed) { this.ready = false; this.closed = true; this.db.close(); } }
+  close() { if (!this.closed) { this.ready = false; this.closed = true; this.snapshots.clear(); this.db.close(); } }
 }

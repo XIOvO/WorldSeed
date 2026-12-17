@@ -1,3 +1,4 @@
+import { PERCEPTION_V1, projectObservation, type PerceptionV1 } from "../../sdk/services/perception.ts";
 import { DOMAIN_REGISTRY, domainRegistry, object, string, type Candidate, type Json, type PluginModule } from "../../sdk/index.ts";
 import { LOCATION_V1, type LocationV1 } from "../../sdk/services/location.ts";
 import { DIALOGUE_V1, type DialogueV1 } from "../../sdk/services/dialogue.ts";
@@ -12,9 +13,10 @@ import { PLAYER_DIALOGUE_VIEW_V1, type PlayerDialogueViewV1 } from "../../sdk/se
 export const SPEECH_CAPABILITY = "world.capability.speech.v1";
 
 /** Cold replacement of the dialogue owner; new profile/save, not an overlay writer. */
-function makeDialogue(timed:boolean,group=false):PluginModule { return {
-  id: "dialogue-agent", version: group?"3.0.0":timed?"2.0.0":"1.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, LOCATION_V1,...(timed?[TRAVEL_V1]:[])], provides: [DIALOGUE_V1, SCENE_V1, SPEECH_CAPABILITY,...(group?[DIALOGUE_TRANSCRIPT_V1,TRANSCRIPT_CONTEXT_V1,PLAYER_DIALOGUE_VIEW_V1]:[])],
+function makeDialogue(timed:boolean,group=false,perceived=false):PluginModule { return {
+  id: "dialogue-agent", version: group?"3.0.0":timed?"2.0.0":"1.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, LOCATION_V1,...(perceived?[PERCEPTION_V1]:[]),...(timed?[TRAVEL_V1]:[])], provides: [DIALOGUE_V1, SCENE_V1, SPEECH_CAPABILITY,...(group?[DIALOGUE_TRANSCRIPT_V1,TRANSCRIPT_CONTEXT_V1,PLAYER_DIALOGUE_VIEW_V1]:[])],
   apply(ctx, config) {
+    const perception = perceived ? ctx.get(PERCEPTION_V1) as PerceptionV1 : undefined;
     const location = ctx.get(LOCATION_V1) as LocationV1;
     const characters = object(object(config).characters);
     for (const value of Object.values(characters)) {
@@ -72,8 +74,9 @@ function makeDialogue(timed:boolean,group=false):PluginModule { return {
       ctx.provide(DIALOGUE_TRANSCRIPT_V1,transcript);
       ctx.provide(TRANSCRIPT_CONTEXT_V1,{read(query){
         if(query.scope!=="actor"||!available().includes(query.actorId)||query.location!==location.current())return [];
+        const label = perception?.view(query.actorId).label ?? ((id: string) => id);
         const all=transcript.utterances(),invites=transcript.invitations(),heard=all.filter(u=>u.location===query.location&&u.audience.includes(query.actorId)).slice(-12),observed=invites.filter(u=>u.location===query.location&&u.audience.includes(query.actorId)).slice(-4);
-        return heard.length||observed.length?[{id:"actual-utterances",revision:`${all.length}:${invites.length}`,audience:{kind:"actor",actorId:query.actorId},stability:"dynamic",priority:90,required:false,text:JSON.stringify({recentActualUtterances:heard.map(u=>({speaker:u.speaker,text:u.text.slice(0,400)})),recentNonspokenInvitations:observed.map(u=>({actor:u.actor,destination:u.destination}))})}]:[];
+        return heard.length||observed.length?[{id:"actual-utterances",revision:`${all.length}:${invites.length}`,audience:{kind:"actor",actorId:query.actorId},stability:"dynamic",priority:90,required:false,text:JSON.stringify({recentActualUtterances:heard.map(u=>({speaker:u.speaker === null ? null : label(u.speaker),text:u.text.slice(0,400)})),recentNonspokenInvitations:observed.map(u=>({actor:label(u.actor),destination:u.destination}))})}]:[];
       }} satisfies ContextSourceV1);
     }
     const turns = () => (object(domain.read()).turns as Json[]).map(object);
@@ -90,8 +93,9 @@ function makeDialogue(timed:boolean,group=false):PluginModule { return {
     const scene: SceneV1 = { observe(actor, text) {
       const visible = available();
       if (!visible.includes(actor)) throw Error("character_unavailable");
-      return normalizeAgentObservation({ self: { id: actor, profile: String(object(characters[actor]).profile) }, scene: { location: location.current(), visibleCharacterIds: visible }, playerText: text,
+      const raw = normalizeAgentObservation({ self: { id: actor, profile: String(object(characters[actor]).profile) }, scene: { location: location.current(), visibleCharacterIds: visible }, playerText: text,
         recentPublicDialogue: turns().filter(t => t.location === location.current() && Array.isArray(t.audience) && t.audience.includes(actor)).slice(-12).map(publicTurn) });
+      return perception ? projectObservation(perception.view(actor), raw) : raw;
     } };
     // Legacy single-owner turn execution must not bypass the clock in the opt-in composition.
     const capability: ActionCapability = { commandType: "talk.respond", descriptor: { id: "dialogue.speak.v1", description: "Speak aloud to the current scene", fields: [{ name: "text", description: "Spoken text", maxLength: 2000 }] }, available: o => !timed&&available().includes(o.actor) };
@@ -101,3 +105,4 @@ function makeDialogue(timed:boolean,group=false):PluginModule { return {
 export const agentDialogue=makeDialogue(false);
 export const timedAgentDialogue=makeDialogue(true);
 export const groupTimedAgentDialogue=makeDialogue(true,true);
+export const perceivedGroupDialogue = makeDialogue(true, true, true);

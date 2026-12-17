@@ -1,3 +1,7 @@
+import { PERCEPTION_V1, RECORD_RECOGNITION, type RecognitionUpdate } from "../sdk/services/perception.ts";
+import { PHONE_V1, type PhoneV1 } from "../sdk/services/phone.ts";
+import { phoneSession } from "./phone.ts";
+import { playerLayout } from "./cif-store.ts";
 import { boot } from "../host/boot.ts";
 import type { WorldProfile } from "../sdk/index.ts";
 import type { DeclaredPlayerAction } from "../sdk/services/player-capability.ts";
@@ -14,7 +18,7 @@ type Settlement = Awaited<ReturnType<Session["confirm"]>>;
 
 /** Trusted application entry for declared actions and optional event-based memory. */
 export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memory:") {
-  const host = await boot(profile, path);
+  const host = await boot(profile, path, playerLayout(profile));
   try {
     const maintenance = createWorldMaintenance(host, profile.maintenance);
     const activate = createCharacterActivation(host);
@@ -56,8 +60,18 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
       });
     }
 
+    const phoneView = host.service<PhoneV1>(PHONE_V1);
+    const phone = phoneView && phoneSession(phoneView, () => { checkReady(); requireStarted(); },
+      (type, payload, id, actor) => exclusive(async () => {
+        requireStarted();
+        maintenance.beforeCommit();
+        if (actor && activate) await activate([actor], host.history().at(-1)?.sequence ?? 0, lifetime.signal);
+        const receipt = host.execute({id,type,payload});
+        return { receipt, maintenance: await maintain() };
+      }));
     return {
       host,
+      phone,
       storyNode,
       startup: opening && !opening.current() ? {
         evidence: null, memory: { processed: 0, recorded: 0, failures: [] },
@@ -79,6 +93,13 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
       confirm: (id: string, recipients: readonly string[] = [], signal?: AbortSignal) => commit(() => session.confirm(id, recipients, signal)),
       explicit: (action: DeclaredPlayerAction, signal?: AbortSignal) => commit(() => session.explicit(action, signal)),
       speak: (text: string, recipients: readonly string[], signal?: AbortSignal) => commit(() => session.speak(text, recipients, signal)),
+      // Only the trusted application may adjudicate an introduction against committed evidence.
+      recordRecognition: host.service(PERCEPTION_V1) ? (update: RecognitionUpdate) => exclusive(async () => {
+        requireStarted();
+        const { observerId, targetId, evidenceId } = update;
+        const id = "perception:" + JSON.stringify([observerId, targetId, evidenceId]);
+        return host.execute({ id, type: RECORD_RECOGNITION, payload: { ...update } });
+      }) : undefined,
       catchUp: () => exclusive(maintain),
       activateCharacter: activate && ((actorId: string, signal?: AbortSignal) => exclusive(async () => {
         requireStarted();

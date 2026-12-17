@@ -1,11 +1,11 @@
 import { Context, type Fiber } from "@deepseek-ai/cordis";
-import { Kernel, fingerprint } from "../kernel/kernel.ts";
+import { Kernel, fingerprint, type StateLayout } from "../kernel/kernel.ts";
 import { DOMAIN_REGISTRY, type WorldProfile, type Command, type Json } from "../sdk/index.ts";
 import { PREPARED_REGISTRY, type PreparedTicket } from "../sdk/services/prepared.ts";
 import type { GroupRequest, GroupTicket } from "../sdk/services/atomic-group.ts";
 
 /** Profile order is explicit, like Harness bundles; Cordis is the only plugin host. */
-export async function boot(profile: WorldProfile, path = ":memory:") {
+export async function boot(profile: WorldProfile, path = ":memory:", layout?: StateLayout) {
   const ids = new Set<string>();
   const services = new Set([DOMAIN_REGISTRY, PREPARED_REGISTRY]);
   for (const { module } of profile.plugins) {
@@ -18,7 +18,7 @@ export async function boot(profile: WorldProfile, path = ":memory:") {
     }
   }
   const identity = fingerprint({ id: profile.id, plugins: profile.plugins.map(({ module, config }) => ({ id: module.id, version: module.version, config })) });
-  const kernel = new Kernel(path, identity);
+  const kernel = new Kernel(path, identity, layout);
   const ctx = new Context();
   const fibers: Fiber[] = [];
   let closed = false;

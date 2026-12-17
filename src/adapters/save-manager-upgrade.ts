@@ -1,10 +1,11 @@
+import { upgradeCifSave } from "./cif-store-upgrade.ts";
 import type { WorldProfile } from "../sdk/index.ts";
 import { withUnifiedStory } from "../worlds/story-world.ts";
 import { composition, inspectSave, type Stored, verifySource } from "./save-manager-storage.ts";
 import { upgradeAdditiveSave } from "./save-upgrade.ts";
 import { upgradeStorySave } from "./story-save-upgrade.ts";
 
-export type UpgradeKind = "additive" | "unified-story";
+export type UpgradeKind = "additive" | "unified-story" | "cif-rows";
 
 /** Only trusted application code supplies profiles. A save cannot select or load migration code. */
 export async function upgradeManagedCopy(
@@ -14,6 +15,10 @@ export async function upgradeManagedCopy(
   const expected = composition(target);
   const revision = await verifySource(file, row);
   switch (kind) {
+    case "cif-rows":
+      if (composition(source) !== expected) throw Error("save_upgrade_target_mismatch");
+      await upgradeCifSave(file, destination, source);
+      break;
     case "additive":
       await upgradeAdditiveSave(file, destination, source, target);
       break;

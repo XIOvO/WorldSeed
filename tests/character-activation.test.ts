@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -13,13 +13,15 @@ import {
   CHARACTER_INITIALIZER_V1, CIF_ACTIVATION_V1, CIF_INITIALIZE,
   type CharacterInitializerV1, type CifActivationV1,
 } from "../src/sdk/services/character-activation.ts";
-import { CONTEXT_V1, type ContextV1 } from "../src/sdk/services/context.ts";
+import { CONTEXT_V1, type ContextV1, type ContextSourceV1 } from "../src/sdk/services/context.ts";
 import {
   COGNITION_CHECK_V4, COGNITION_REVIEW_V4, DAILY_GENERATOR_V3, DAILY_MEMORY_V3, IDENTITY_AUDIT_V3,
   type EventCognitionCheck, type EventCognitionReview, type EventDailyGenerator, type EventDailyMemory, type EventIdentityAuditor,
 } from "../src/sdk/services/event-consumers.ts";
 import { DECISION_V1, type DecisionV1 } from "../src/sdk/services/turn.ts";
 import { characterActivationCampus } from "../src/worlds/character-activation-campus.ts";
+import { cif04Campus, withCif04, campusProfiles04 } from "../src/worlds/cif04-campus.ts";
+import { COGNITION_SOURCE } from "../src/plugins/character-cif/index.ts";
 
 type Entry = WorldProfile["plugins"][number];
 type Game = Awaited<ReturnType<typeof openPlayerWorld>>;
@@ -223,6 +225,77 @@ test("Pi candidate provider is replaceable and receives only the targeted role's
     assert.equal(playerView(game)?.text, "我想先了解这位新同学。");
     await game.speak("再说一句", [actor]);
     assert.equal(calls, 1);
+  } finally { await game.close(); }
+});
+
+test("CIF 0.4 respects activation, keeps daily memory free of style, and projects revised relationships after reload", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "worldseed-cif04-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "activation.sqlite");
+  let seen = "";
+  const base = campus(undefined, prompt => { seen = prompt; });
+  const decision = base.plugins.find(p => p.module.provides.includes(DECISION_V1))!;
+  let planned = false;
+  const memory = provider("cif04-memory", DAILY_GENERATOR_V3, {
+    fits: () => true,
+    async generate(brief) {
+      if (brief.actorId === actor) {
+        planned = true;
+        assert.doesNotMatch(JSON.stringify(brief.cognition), /措辞轻快|手写书签/);
+      }
+      return { summary: "", entries: [] };
+    },
+  } satisfies EventDailyGenerator);
+  const world = cif04Campus(decision, interpreter, memory, reviewer, auditor);
+  const query = { scope: "actor" as const, actorId: actor, location: "教室", visibleCharacterIds: [actor], playerText: "旧书" };
+  const read = (g: Game) => g.host.service<ContextSourceV1>(COGNITION_SOURCE)!.read(query);
+  const game = await openPlayerWorld(world, path);
+  try {
+    await start(game);
+    assert.deepEqual(read(game), []);
+    assert.doesNotMatch(JSON.stringify(activation(game).brief(actor)), /措辞轻快|手写书签/);
+    await game.speak("旧书呢？", [actor]);
+    assert.match(seen, /手写书签/);
+    assert.ok(!seen.includes(secret));
+    await game.speak("你好", [actor]);
+    assert.doesNotMatch(seen, /手写书签/);
+    await game.explicit({ id: "time.wait", args: { seconds: "57600" } });
+    assert.equal(planned, true);
+    assert.equal(playerView(game)!.version, 2);
+  } finally { await game.close(); }
+  const reopened = await openPlayerWorld(world, path);
+  try {
+    const social = read(reopened).find(row => row.id === "social-player")!;
+    assert.equal(social.revision, "2");
+    assert.match(social.text, /关系与姿态.*主动帮忙/);
+    assert.ok(read(reopened).some(row => row.id === "cif04.leisure"));
+    assert.equal(events(reopened, "cognition.initialized").length, 1);
+  } finally { await reopened.close(); }
+  const original = join(dir, "original.sqlite");
+  const old = await openPlayerWorld(base, original);
+  try { await start(old); } finally { await old.close(); }
+  const before = readFileSync(original);
+  await assert.rejects(openPlayerWorld(withCif04(base, campusProfiles04), original), /composition_incompatible/);
+  assert.deepEqual(readFileSync(original), before);
+  const restored = await openPlayerWorld(base, original);
+  await restored.close();
+});
+
+test("CIF 0.4 works in a cold-replaced event profile without deferred initialization", async () => {
+  const base = campus();
+  const profile = withCif04({ ...base, plugins: base.plugins
+    .filter(p => !p.module.provides.includes(CHARACTER_INITIALIZER_V1))
+    .map(p => p.module.provides.includes(CIF_ACTIVATION_V1) ?
+      { ...p, module: { ...eventIdentityCif, version: "6.1.0" } } : p) }, campusProfiles04);
+  const game = await openPlayerWorld(profile);
+  try {
+    await start(game);
+    assert.equal(game.activateCharacter, undefined);
+    const rows = game.host.service<ContextSourceV1>(COGNITION_SOURCE)!.read({
+      scope: "actor", actorId: actor, location: "教室", visibleCharacterIds: [actor], playerText: "借书",
+    });
+    assert.ok(rows.some(r => r.id === "cif04.catalog"));
+    assert.equal(events(game, "cognition.initialized").length, 0);
   } finally { await game.close(); }
 });
 

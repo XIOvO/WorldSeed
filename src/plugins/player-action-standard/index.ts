@@ -1,3 +1,6 @@
+import { PERCEPTION_V1, type PerceptionV1 } from "../../sdk/services/perception.ts";
+import { CHARACTER_REPLY_V1, CHARACTER_STATE_SOURCE, UPDATE_CHARACTER_STATE, parseStateDelta, type StateDelta, type CharacterReplyV1 } from "../../sdk/services/character-state.ts";
+import type { DialogueTranscriptV1 } from "../../sdk/services/dialogue-transcript.ts";
 import type {PluginModule} from "../../sdk/index.ts";
 import {LOCATION_V1,type LocationV1} from "../../sdk/services/location.ts";
 import {DIALOGUE_V1,type DialogueV1} from "../../sdk/services/dialogue.ts";
@@ -16,20 +19,32 @@ function duration(estimator:SpeechDurationV1,clock:ActivityClockV1,words:string[
 function field(name:string,description:string,values:readonly string[]){return {name,description,kind:"choice" as const,options:values.map(value=>({value,label:value}))};}
 
 /** Dialogue capability bridge, uses existing prepared owner and independently selected decision provider. */
-function createSpeechPlayerActions(useProvisionalDialogue: boolean): PluginModule {
-  return {id:"player-actions-dialogue",version:useProvisionalDialogue?"1.1.0":"1.0.0",inject:[DIALOGUE_V1,TURN_V1,ACTIVITY_CLOCK_V1,SPEECH_DURATION_V1,PLAYER_DIALOGUE_VIEW_V1],provides:[SPEECH_ACTIONS],apply(ctx){
-  const dialogue=ctx.get(DIALOGUE_V1) as DialogueV1,turn=ctx.get(TURN_V1) as TurnV1,clock=ctx.get(ACTIVITY_CLOCK_V1) as ActivityClockV1,estimator=ctx.get(SPEECH_DURATION_V1) as SpeechDurationV1;
-  const playerView=ctx.get(PLAYER_DIALOGUE_VIEW_V1) as PlayerDialogueViewV1;
+function createSpeechPlayerActions(useProvisionalDialogue: boolean, withState = false, perceived = false): PluginModule {
+  const version = withState ? (useProvisionalDialogue ? "1.3.0" : "1.2.0") : (useProvisionalDialogue ? "1.1.0" : "1.0.0");
+  const extra = withState ? [CHARACTER_STATE_SOURCE, CHARACTER_REPLY_V1, DIALOGUE_TRANSCRIPT_V1] : [];
+  return { id: "player-actions-dialogue", version,
+    inject: [DIALOGUE_V1, TURN_V1, ACTIVITY_CLOCK_V1, SPEECH_DURATION_V1, PLAYER_DIALOGUE_VIEW_V1, ...extra, ...(perceived ? [PERCEPTION_V1] : [])],
+    provides: [SPEECH_ACTIONS], apply(ctx) {
+  const perception = perceived ? ctx.get(PERCEPTION_V1) as PerceptionV1 : undefined;
+  const dialogue = ctx.get(DIALOGUE_V1) as DialogueV1;
+  const turn = ctx.get(TURN_V1) as TurnV1;
+  const clock = ctx.get(ACTIVITY_CLOCK_V1) as ActivityClockV1;
+  const estimator = ctx.get(SPEECH_DURATION_V1) as SpeechDurationV1;
+  const playerView = ctx.get(PLAYER_DIALOGUE_VIEW_V1) as PlayerDialogueViewV1;
+  const responder = withState ? ctx.get(CHARACTER_REPLY_V1) as CharacterReplyV1 : undefined;
+  const transcript = withState ? ctx.get(DIALOGUE_TRANSCRIPT_V1) as DialogueTranscriptV1 : undefined;
   function participants(input: Readonly<CapabilityInput>): string[] {
     const visible = dialogue.available();
     const actors = input.recipients.length ? [...input.recipients] : visible.length === 1 ? [visible[0]] : [];
     if (!input.speech || !actors.length || actors.some(actor => !visible.includes(actor))) throw Error("dialogue_recipient_required");
     return actors;
   }
-  ctx.provide(SPEECH_ACTIONS,{namespaces:["talk"],describe:()=>dialogue.available().length?[{id:"dialogue.speak",description:"Speak to present characters",fields:[],speech:"handled",speechOnly:true}]:[],context:()=>({visibleCharacters:dialogue.available(),recentDialogue:playerView.recent().slice(-4).map(t=>({character:t.character,player:t.player.slice(0,400),reply:t.reply.slice(0,400)}))}),validate:a=>a.id==="dialogue.speak"&&dialogue.available().length>0,
+  ctx.provide(SPEECH_ACTIONS,{namespaces:withState ? ["talk","character-state"] : ["talk"],describe:()=>dialogue.available().length?[{id:"dialogue.speak",description:"Speak to present characters",fields:[],speech:"handled",speechOnly:true}]:[],context:()=>({visibleCharacters:dialogue.available(),recentDialogue:playerView.recent().slice(-4).map(t=>({character:t.character,player:t.player.slice(0,400),reply:t.reply.slice(0,400)}))}),validate:a=>a.id==="dialogue.speak"&&dialogue.available().length>0,
     participants,
     async plan(i,signal){
       const actors = participants(i), words = i.speech!;
+      const previousLines = transcript?.utterances().length;
+      const updates: StateDelta[] = [];
       const draft: { speaker: string; text: string }[] = [];
       let scene: string | undefined;
       for (const actor of actors) {
@@ -39,19 +54,42 @@ function createSpeechPlayerActions(useProvisionalDialogue: boolean): PluginModul
         if (useProvisionalDialogue) {
           scene ??= observation.scene.location;
           if (observation.scene.location !== scene) throw Error("dialogue_scene_changed");
-          observation.provisionalDialogue = draft.filter(line => observation.scene.visibleCharacterIds.includes(line.speaker));
+          const label = perception?.view(actor).label ?? ((id: string) => id);
+          observation.provisionalDialogue = draft.map(line => ({ ...line, speaker: label(line.speaker) }))
+            .filter(line => observation.scene.visibleCharacterIds.includes(line.speaker));
         }
-        const choice = validateChoice(await turn.decide(observation, [SPEAK], signal), [SPEAK]);
+        const result = responder ? await responder.reply(observation, [structuredClone(SPEAK)], signal) : undefined;
+        signal?.throwIfAborted();
+        if (responder && !result) throw Error("character_reply_invalid");
+        const choice = validateChoice(result ? result.choice : await turn.decide(observation, [SPEAK], signal), [SPEAK]);
+        if (result) updates.push(parseStateDelta(result.changes));
         draft.push({ speaker: actor, text: choice.args.text });
       }
       const replies = draft.map(line => line.text);
-      const before:ActionPlanStep[]=actors.length===1?[{step:{type:"talk.respond",mode:"prepared",payload:{actor:actors[0],text:words}},candidate:{text:replies[0]}}]:[{step:{type:"talk.exchange",mode:"prepared",payload:{actors,text:words}},candidate:{replies}}];const seconds=duration(estimator,clock,[words,...replies]);return {...empty(),before,seconds,minimumSeconds:seconds};
+      const before: ActionPlanStep[] = actors.length === 1
+        ? [{ step: { type: "talk.respond", mode: "prepared", payload: { actor: actors[0], text: words } }, candidate: { text: replies[0] } }]
+        : [{ step: { type: "talk.exchange", mode: "prepared", payload: { actors, text: words } }, candidate: { replies } }];
+      const seconds = duration(estimator, clock, [words, ...replies]);
+      const after: ActionPlanStep[] = [];
+      if (previousLines !== undefined && updates.some(delta => Object.keys(delta).length)) {
+        after.push({ step: { type: UPDATE_CHARACTER_STATE, mode: "prepared", payload: { actors, before: previousLines } }, candidate: updates });
+      }
+      return {...empty(),before,after,seconds,minimumSeconds:seconds};
     }} satisfies PlayerCapabilityV1);
 }};
 }
 
+export function perceivedSpeech(base: PluginModule): PluginModule {
+  if (base === continuousSpeechPlayerActions) return createSpeechPlayerActions(true, false, true);
+  if (base === statefulGroupSpeechPlayerActions) return createSpeechPlayerActions(true, true, true);
+  if (base === speechPlayerActions || base === statefulSpeechPlayerActions) return base;
+  throw Error("perception_speech_invalid");
+}
+
 export const speechPlayerActions = createSpeechPlayerActions(false);
 export const continuousSpeechPlayerActions = createSpeechPlayerActions(true);
+export const statefulSpeechPlayerActions = createSpeechPlayerActions(false, true);
+export const statefulGroupSpeechPlayerActions = createSpeechPlayerActions(true, true);
 
 /** Navigation declares its own dynamic choices and invitation-specific domain flow. */
 export const navigationPlayerActions:PluginModule={id:"player-actions-navigation",version:"1.0.0",inject:[LOCATION_V1,DIALOGUE_V1,TURN_V1,ACTIVITY_CLOCK_V1,TRAVEL_ACTIVITY_V1,SPEECH_DURATION_V1,DIALOGUE_TRANSCRIPT_V1],provides:[NAV_ACTIONS],apply(ctx){

@@ -1,3 +1,4 @@
+import { CHARACTER_STATE_CHANGED } from "../sdk/services/character-state.ts";
 import {randomUUID} from "node:crypto";
 import type {Command,Event,Json,Receipt} from "../sdk/index.ts";
 import type {AtomicGroupPort} from "../sdk/services/atomic-group.ts";
@@ -57,6 +58,10 @@ export function createDeclaredActionSession(host:Host, activate?: ActivateActors
     fence(rev,r);let receipt:Receipt;
     if(steps.length===1){const x=steps[0],c={id,type:x.step.type,payload:x.step.payload};if(x.step.mode==="sync")receipt=host.execute(c);else{const t=host.prepare(c,r.signal);if(t.kind==="committed")receipt=t.receipt;else try{if(t.ticket.revision!==rev)throw Error("player_action_stale");receipt=host.executePrepared(t.ticket,x.candidate);}finally{host.cancelPrepared(t.ticket);}}}
     else{const t=host.prepareGroup({id,steps:steps.map(x=>x.step)},r.signal);if(t.kind==="committed")receipt=t.receipt;else try{if(t.ticket.revision!==rev)throw Error("player_action_stale");receipt=host.executeGroup(t.ticket,steps.map(x=>x.candidate));}finally{host.cancelGroup(t.ticket);}}
+    // The internal log retains private changes for recovery. The action view only exposes event metadata.
+    if (receipt.events.some(e => e.type === CHARACTER_STATE_CHANGED)) {
+      receipt = { ...receipt, events: receipt.events.map(e => e.type === CHARACTER_STATE_CHANGED ? { ...e, payload: {} } : e) };
+    }
     return {receipt,...(planned.result===undefined?{}:{result:planned.result})};
   }
   return {

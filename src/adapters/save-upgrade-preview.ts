@@ -1,3 +1,4 @@
+import { playerLayout } from "./cif-store.ts";
 import { DatabaseSync } from "node:sqlite";
 import { boot } from "../host/boot.ts";
 import { fingerprint } from "../kernel/kernel.ts";
@@ -28,10 +29,17 @@ export function requireSaveComposition(db: DatabaseSync, expected: string) {
 export async function previewAdditiveSaveUpgrade(path: string, source: WorldProfile, target: WorldProfile) {
   const plan = planAdditiveSaveUpgrade(source, target);
   const db = new DatabaseSync(path, { readOnly: true });
+  let layout: ReturnType<typeof playerLayout>;
   let inventory: { namespaces: string[]; events: number; receipts: number };
   try {
     db.exec("BEGIN");
     requireSaveComposition(db, plan.from);
+    const marker = db.prepare("SELECT value FROM meta WHERE key='storage'").get();
+    if (marker) {
+      layout = playerLayout(target);
+      if (!layout || layout.id !== marker.value || playerLayout(source)?.id !== layout.id)
+        throw Error("storage_incompatible");
+    }
     inventory = {
       namespaces: db.prepare("SELECT namespace FROM state ORDER BY namespace").all().map(row => String(row.namespace)),
       events: Number(db.prepare("SELECT count(*) AS n FROM events").get()!.n),
@@ -40,7 +48,7 @@ export async function previewAdditiveSaveUpgrade(path: string, source: WorldProf
     db.exec("COMMIT");
   } finally { db.close(); }
   // Ordinary boot catches invalid service dependencies and duplicate domains.
-  const probe = await boot(target);
+  const probe = await boot(target, ":memory:", layout);
   await probe.close();
   return { ...plan, ...inventory, writableMigration: false as const };
 }
