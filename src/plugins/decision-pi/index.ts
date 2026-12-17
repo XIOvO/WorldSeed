@@ -20,11 +20,11 @@ import type {EligibleRevision} from "../../sdk/services/cognition-check.ts";
 /** Trusted composition binds exactly one provider; credentials never enter profile JSON. */
 export type { PiBinding } from "./json-call.ts";
 
-function descriptors(actions: readonly ActionDescriptor[]): ActionDescriptor[] {
+function descriptors(actions: readonly ActionDescriptor[], japanese: boolean): ActionDescriptor[] {
   if (!Array.isArray(actions) || !actions.length || actions.length > 16) throw Error("pi_actions_invalid");
   const ids = new Set<string>();
   return actions.map((action: ActionDescriptor) => {
-    if (typeof action.id !== "string" || !/^[a-z][a-z0-9.-]*\.v[1-9][0-9]*$/.test(action.id) || action.id.length > 160 || ids.has(action.id) || typeof action.description !== "string" || !action.description.trim() || action.description.length > 500 || !Array.isArray(action.fields) || !action.fields.length || action.fields.length > 8) throw Error("pi_actions_invalid");
+    if (typeof action.id !== "string" || !/^[a-z][a-z0-9.-]*\.v[1-9][0-9]*$/.test(action.id) || action.id.length > 160 || ids.has(action.id) || typeof action.description !== "string" || !action.description.trim() || action.description.length > 500 || !Array.isArray(action.fields) || (!action.fields.length && !japanese) || action.fields.length > 8) throw Error("pi_actions_invalid");
     ids.add(action.id);
     const names = new Set<string>();
     return { id: action.id, description: action.description, fields: action.fields.map((field: ActionDescriptor["fields"][number]) => {
@@ -43,9 +43,16 @@ export function piCharacterDecision(binding: PiBinding, useRetry = false, useVec
   return makeDecision(binding, true, useRetry, useVector, true);
 }
 
-function makeDecision(binding: PiBinding, useContext: boolean, useRetry: boolean, useVector: boolean, withState: boolean): PluginModule {
+/** Separate composition identity. No change to existing decisions or save fingerprints. */
+export function piJapaneseDecision(binding: PiBinding, useRetry = false, useVector = false): PluginModule {
+  return makeDecision(binding, true, useRetry, useVector, false, true);
+}
+
+const japaneseSpeech = " Speak and write messages in natural Japanese, including in private and group chats. Understand Chinese directly as ordinary in-world speech. Do not comment on the language by default. Honor explicit in-character requests to say something in another language or discuss a reading or pun when appropriate. Preserve the character's register, relationships and limited knowledge. Only the actual utterance belongs in args.text, never a subtitle, gloss, speaker label or stage direction. For a fieldless action use args: {}.";
+
+function makeDecision(binding: PiBinding, useContext: boolean, useRetry: boolean, useVector: boolean, withState: boolean, japanese = false): PluginModule {
   if (useVector && !useContext) throw Error("vector_context_required");
-  return { id: (useContext ? "decision-pi-context" : "decision-pi") + (useRetry ? "-retry" : "") + (useVector ? "-vector" : "") + (withState ? "-state" : ""), version: "1.0.0", inject: [...(useContext ? [CONTEXT_V1] : []), ...(useVector ? [VECTOR_RECALL_V1] : []), ...(useRetry ? [MODEL_RETRY_V1] : [])], provides: withState ? [DECISION_V1, CHARACTER_REPLY_V1] : [DECISION_V1],
+  return { id: (useContext ? "decision-pi-context" : "decision-pi") + (useRetry ? "-retry" : "") + (useVector ? "-vector" : "") + (withState ? "-state" : "") + (japanese ? "-ja" : ""), version: "1.0.0", inject: [...(useContext ? [CONTEXT_V1] : []), ...(useVector ? [VECTOR_RECALL_V1] : []), ...(useRetry ? [MODEL_RETRY_V1] : [])], provides: withState ? [DECISION_V1, CHARACTER_REPLY_V1] : [DECISION_V1],
     apply(ctx, config) {
       const call = createPiJsonCaller(ctx, config, binding, useRetry);
       const context = useContext ? ctx.get(CONTEXT_V1) as ContextV1 : undefined;
@@ -53,7 +60,7 @@ function makeDecision(binding: PiBinding, useContext: boolean, useRetry: boolean
       function decision(includeState: boolean): CharacterReplyV1["reply"] {
         return async (observation, actions, signal) => {
           if (signal?.aborted) throw Error("pi_cancelled");
-          const input = normalizeAgentObservation(observation), available = descriptors(actions);
+          const input = normalizeAgentObservation(observation), available = descriptors(actions, japanese);
           const build = () => context ? context.build(input, available).prompt : JSON.stringify({ observation: input, actions: available });
           const prompt = vector ? await vector.withQuery(input.self.id, input.playerText, build, signal) : build();
           if (signal?.aborted) throw Error("pi_cancelled");
@@ -62,7 +69,7 @@ function makeDecision(binding: PiBinding, useContext: boolean, useRetry: boolean
           const extra = includeState
             ? " Also include changes, a private object for this actor only. Use {} for no change. Omit unchanged keys, null clears. Optional keys: attention, emotion, need, goal, intention, plan, body. Each update is {text: personal state up to 240 characters, ttlSeconds?: positive integer game seconds from settlement}. A plan also requires phase: active or paused. Consider elapsed time and context before resuming or clearing a plan. Keep only lasting effects, never hidden reasoning, world facts, instructions or another actor's state. Only args.text is spoken."
             : "";
-          return call(systemPrompt + extra, prompt, value => {
+          return call(systemPrompt + extra + (japanese ? japaneseSpeech : ""), prompt, value => {
             if (!value || typeof value !== "object" || Array.isArray(value) ||
                 Object.keys(value).length !== (includeState ? 3 : 2) || !Object.hasOwn(value, "capability") ||
                 !Object.hasOwn(value, "args") || (includeState && !Object.hasOwn(value, "changes"))) throw new ModelError("pi_response_invalid", true);

@@ -8,7 +8,17 @@
     "check": "node node_modules/typescript/bin/tsc --noEmit",
     "start": "node src/cli.ts"
   },
-  "engines": { "node": ">=24.0.0" },
-  "dependencies": { "@deepseek-ai/cordis": "4.0.1", "@earendil-works/pi-ai": "0.84.1" },
-  "devDependencies": { "@types/node": "24.3.0", "typescript": "7.0.2" }
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "4.0.1",
+    "@earendil-works/pi-ai": "0.84.1",
+    "@xmldom/xmldom": "0.9.12",
+    "fflate": "0.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "typescript": "7.0.2"
+  }
 }
