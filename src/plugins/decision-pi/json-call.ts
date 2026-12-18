@@ -1,13 +1,35 @@
-import { createModels, type Provider } from "@earendil-works/pi-ai";
+import { createModels, type AssistantMessage, type Provider } from "@earendil-works/pi-ai";
 import type { Context } from "@deepseek-ai/cordis";
 import { object, string, type Json } from "../../sdk/index.ts";
 import { MODEL_RETRY_V1, ModelError, classifyModelError, type ModelRetryV1 } from "../../sdk/services/model-error.ts";
 
-export interface PiBinding { provider: Provider; mode: "offline" | "remote"; apiKey?: string; }
+export interface PiAttempt {
+  systemPrompt: string;
+  prompt: string;
+  signal: AbortSignal;
+  actorId?: string;
+  authorize?: () => void;
+}
+export interface PiBinding {
+  provider: Provider;
+  mode: "offline" | "remote";
+  apiKey?: string;
+  temperature?: number;
+  dispatch?: (request: PiAttempt, send: () => Promise<AssistantMessage>) => Promise<AssistantMessage>;
+}
 
 /** Shared Pi transport/JSON/error boundary; each caller owns its prompt and domain validation. */
 export function createPiJsonCaller(ctx: Context, config: Json, binding: PiBinding, useRetry: boolean) {
-  const { provider, mode, apiKey } = binding, settings = object(config);
+  const policy = useRetry ? ctx.get(MODEL_RETRY_V1) as ModelRetryV1 : undefined;
+  const client = createPiJsonClient(config, binding, policy);
+  ctx.effect(() => client.close);
+  return client.call;
+}
+
+/** The pre-world GM owns its short-lived client. Mounted users delegate cleanup to Cordis. */
+export function createPiJsonClient(config: Json, binding: PiBinding, retry?: ModelRetryV1) {
+  const { provider, mode, apiKey, temperature, dispatch } = binding, settings = object(config);
+  if (temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2)) throw Error("pi_config_invalid");
   if (Object.keys(settings).some(k => !["provider", "model", "mode", "timeoutMs", "maxTokens"].includes(k))) throw Error("pi_config_invalid");
   if (string(settings.provider) !== provider.id || settings.mode !== mode || (mode !== "offline" && mode !== "remote")) throw Error("pi_binding_mismatch");
   if (mode === "remote" && (typeof apiKey !== "string" || !apiKey.trim())) throw Error("pi_explicit_key_required");
@@ -17,11 +39,11 @@ export function createPiJsonCaller(ctx: Context, config: Json, binding: PiBindin
   const timeout = settings.timeoutMs ?? 30_000, limit = settings.maxTokens ?? 2048;
   if (typeof timeout !== "number" || !Number.isInteger(timeout) || timeout < 1 || timeout > 50_000 || typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 4096) throw Error("pi_config_invalid");
   const models = createModels({ authContext: { env: async () => undefined, fileExists: async () => false } });
-  const retry = useRetry ? ctx.get(MODEL_RETRY_V1) as ModelRetryV1 : undefined;
   models.setProvider(provider);
   const shutdown = new AbortController();
-  ctx.effect(() => () => { shutdown.abort(); models.clearProviders(); });
-  return async function call<T>(systemPrompt: string, prompt: string, validate: (value: unknown) => T, signal?: AbortSignal): Promise<T> {
+  const close = () => { shutdown.abort(); models.clearProviders(); };
+  const call = async <T>(systemPrompt: string, prompt: string, validate: (value: unknown) => T, signal?: AbortSignal,
+    meta: Pick<PiAttempt, "authorize" | "actorId"> = {}): Promise<T> => {
     if (shutdown.signal.aborted || signal?.aborted) throw new ModelError("pi_cancelled", false);
     if (prompt.length > 180_000) throw Error("pi_input_too_large");
     const deadline = new AbortController();
@@ -35,8 +57,14 @@ export function createPiJsonCaller(ctx: Context, config: Json, binding: PiBindin
         if (combined.aborted) onAbort();
       });
       const attempt = async (attemptSignal = combined) => {
+        meta.authorize?.();
         if (attemptSignal.aborted) throw new ModelError("pi_cancelled", false);
-        const response = await models.completeSimple(model, { systemPrompt, messages: [{ role: "user", content: prompt, timestamp: Date.now() }] }, { signal: attemptSignal, timeoutMs: timeout, maxRetries: 0, maxTokens: limit, ...(apiKey === undefined ? {} : { apiKey }) }).catch(error => { throw classifyModelError(error); });
+        const send = () => models.completeSimple(model, {
+          systemPrompt, messages: [{ role: "user", content: prompt, timestamp: Date.now() }],
+        }, { signal: attemptSignal, timeoutMs: timeout, maxRetries: 0, maxTokens: limit,
+          ...(temperature === undefined ? {} : { temperature }),
+          ...(apiKey === undefined ? {} : { apiKey }) }).catch(error => { throw classifyModelError(error); });
+        const response = dispatch ? await dispatch({ systemPrompt, prompt, signal: attemptSignal, actorId: meta.actorId, authorize: meta.authorize }, send) : await send();
         if (attemptSignal.aborted || response.stopReason === "aborted") throw new ModelError("pi_cancelled", false);
         if (response.stopReason === "error") {
           if (["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "content_filter", "refusal"].includes(response.rawStopReason ?? "")) throw new ModelError("model_content_blocked", false);
@@ -58,4 +86,5 @@ export function createPiJsonCaller(ctx: Context, config: Json, binding: PiBindin
       throw classifyModelError(error);
     } finally { clearTimeout(timer); combined.removeEventListener("abort", onAbort); }
   };
+  return { call, close };
 }

@@ -531,6 +531,106 @@ Windows 本地 npm.cmd run check 通过，node --test --test-concurrency=5 tests
 
 Windows 本地 npm.cmd run check 通过，node --test --test-concurrency=5 tests/*.test.ts 合计 336/336，零跳过。六句分步 12 次调用，合并回放 6 次，无实际费用。保留分步与独立重译。真实模型生成口吻、译文质量、服务延迟与费用尚未验证。未扩大原作导入、接语音或更改底座。
 
+### R4 原作知识库多人及事件联动（2026-12-17）
+
+2026-12-17 · verified（本地样本）。范围为同一章的多人资料、同一委托及后续分歧，兼容原单人入口。允许本台账、CANON_DESIGN.md、src/adapters/canon/{runtime,arc}.ts、src/plugins/canon-context/、src/plugins/canon-interaction/、tests/canon-arc.test.ts、tests/canon-runtime-fixture.ts 及 data/experiments/canon-arc/ 本地私有验证。复用已发布各角色版本、现有 Story、Flag、行动、GM、证据与存档。基线类型及架构、SDK、原作 22/22。验收包含阶段与角色权限、部分在场、前置结果改变、放弃与错过、读档和替换省略。限定离线样本，不改底座、协议、锁、原件、依赖和旧档。
+
+新增 [多人装配](src/adapters/canon/arc.ts)、[受众与角色上下文](src/plugins/canon-context/index.ts)、[后续行动](src/plugins/canon-interaction/index.ts) 和[回归测试](tests/canon-arc.test.ts)。可信模板固定同一阶段的各角色档案，复用既有 Story、Flag、GM、玩家行动和证据。前置条件按本局结果判定，指定见证者须实际在场。窗口过期后不能补选。未增加核心契约或修改单人世界身份。
+
+本地 npm.cmd run check 通过。node --test --test-concurrency=5 tests/*.test.ts 共 343/343，零跳过。第四、五包及多人私有实验均通过。第一章雪乃、八幡、平塚老师按人隔离，E03 至 E06 参与路线完成，E04 放弃路线后两项失效。额外两名角色仅有最小档案。任务、受众和时间窗为测试配置，单条委托及显式选择，尚不推断任意行动的影响。详见[复跑记录](CANON_DESIGN.md)。
+
+### R4 玩家初始关系小样（2026-12-17）
+
+2026-12-17 · verified（离线开局）。验证分别不认识、青梅竹马、邻居、亲戚及混合开局。允许本台账、CANON_DESIGN.md、src/plugins/opening/index.ts、src/worlds/opening-world.ts、tests/opening-relationships.test.ts 及 data/experiments/canon-relations/ 本地实验。用现有开局字段、按人授权与确认事务，不修改底座、旧档、SDK、依赖及原作。基线类型检查和架构、SDK、开局、多人联动 14/14。验收开局预览、选择、拒绝无效设置、角色上下文隔离、重开与多种关系组合。不调用远程模型。
+
+可选 world-opening 1.2.0 按人提供独立选择，复用原有开局事务、角色上下文和首次激活服务。第一章三人八种关系组合共八份独立存档，核对 48 次对话和 8 次委托决策输入，无跨人泄露或读档重复投递。另用原创校园核验社会认知首次写入、读档、手机联系人和配置拒绝。样本假设旧识知道姓名。未验证真实生成及长期关系演化。复跑见[初始关系](CANON_DESIGN.md)与[测试](tests/opening-relationships.test.ts)。
+
+本地 npm.cmd run check 通过。node --test --test-concurrency=5 tests/*.test.ts 共 346/346，零跳过。未接远程服务。
+
+### R4 自定义玩家档案与开局确认（2026-12-17）
+
+2026-12-17 · verified（本地离线）。基于上轮关系开局，验证玩家填写个人字段和自由身世、离线提取候选与依据、分人确认可知经历、开局预览、取消、原子确认、首次激活与读档。允许本台账、CANON_DESIGN.md、src/plugins/opening/index.ts、src/worlds/opening-world.ts、src/adapters/player-profile.ts、src/profile-demo.ts、tests/player-profile.test.ts 和 data/experiments/canon-profile/ 本地实验。基线类型与架构、SDK、开局、首次激活、原作多人 24/24。沿用已有世界时钟、开局、行动和角色权限。无远程服务、底座及 SDK 变更、存档迁移或原作扩量。
+
+[档案适配器](src/adapters/player-profile.ts)与[命令行演示](src/profile-demo.ts)已接入可选 world-opening 1.3.0。默认保留身世原文，已识别的关系展示依据，时间线索仅供核对，共同经历与联络状态逐人显式填写。确认前可改写、取消。首次激活与读档复用原有服务。复跑与限制见[设计说明](CANON_DESIGN.md)和[档案测试](tests/player-profile.test.ts)。
+
+本地 npm.cmd run check 通过。node --test --test-concurrency=5 tests/*.test.ts 共 352/352，零跳过，含六项新增回归。另验交互式建档与重启。第一章私有样本两份独立 SQLite 存档，12 次对话和 2 次委托决策输入均符合各人预览，重启未重复建档或投递。自由输入识别只支持有限句式，未接入真实生成或验证长期变化。
+
+### R4 身份关联与开局知情范围（2026-12-18）
+
+2026-12-18 · verified（本地离线）。基线类型与架构、SDK、档案、关系、原作联动 20/20。允许本台账、CANON_DESIGN.md、src/adapters/player-profile.ts、src/plugins/opening/index.ts、src/profile-demo.ts、tests/profile-links.test.ts、data/experiments/canon-links/ 本机实验。复用开局选项、按人授权、首次激活和 Story 条件。验证青梅竹马关联的姐姐相识、家庭往来和转学知情，包含不填、否定、改选、角色隔离、事件和读档。无底座、SDK、依赖、原作、旧档改动，无远程服务。
+
+[档案模板](src/adapters/player-profile.ts)支持按已选身份继续提问，姐姐是否相识复用本人关系，家庭往来和转学计划对剧情可见，另行确认角色的知情权。未定与否分开保存。隐藏项不能提交。未选择关联模板的配置不变。使用[关联演示](src/profile-demo.ts)和[回归测试](tests/profile-links.test.ts)，复跑见[设计说明](CANON_DESIGN.md)。
+
+本地 npm.cmd run check 通过。首次全量检查误把注释识别为依赖，改写注释后 node --test --test-concurrency=5 tests/*.test.ts 共 357/357，零跳过。第一章四档共核验 24 次对话输入、2 次委托决策输入和离场姐姐的授权，转学确认时各触发一次测试委托，与本人是否知情无关。重开无重复。旧档案与八种关系组合实验重跑通过。未使用真实模型，姐姐未参与对话，未实现通用关系网自动推断。
+
+### R4 GM 拟定开局与玩家确认（2026-12-18）
+
+2026-12-18 · verified（离线）。基线类型、架构、SDK、档案、关联、GM 和多人原作测试 29/29。允许本台账、CANON_DESIGN.md、src/adapters/gm-opening.ts、src/adapters/player-profile.ts、src/profile-demo.ts、tests/gm-opening.test.ts、data/experiments/canon-gm/ 私有实验。复用世界时钟、阶段限定的设定、档案预览、按人授权、开局事务和既有 GM。离线验证拟定、解释、改选、取消、过期、确认、事件和读档，保持现有手动流程。无远程调用或底座、SDK、锁、依赖与旧档变更。
+
+[开局 GM](src/adapters/gm-opening.ts)按当前时钟、模板可选地点、明确批准的阶段设定与玩家身世提出选项建议。通过[档案适配器](src/adapters/player-profile.ts)审阅、修改与确认，提交仍使用既有开局事务。过期回复、取消和非法建议不写档。参见[复跑说明](CANON_DESIGN.md)与[新增回归](tests/gm-opening.test.ts)。
+
+本地 npm.cmd run check 通过。node --test --test-concurrency=5 tests/*.test.ts 共 362/362，零跳过。命令行验证拟案、取消、重拟、改选、确认、重启。第一章三份存档核对 18 次对话输入、2 次委托决策输入和离场姐姐授权。直接接受与修改知情范围均触发一次测试委托，否定转学后未触发。仍为有限句式和模板规则，未验证大模型语义理解与真实生成。
+
+### R4 开局前经历与记忆生成权限（2026-12-18）
+
+2026-12-18 · verified（本地离线）。基线类型、架构、SDK、档案、GM 与联动测试 27/27。允许本台账、CANON_DESIGN.md、src/plugins/backstory/index.ts、src/adapters/backstory.ts、src/backstory-demo.ts、tests/backstory.test.ts 及 data/experiments/canon-past/ 本机实验。可选装配，复用 Kernel 事务与历史、时钟、开局、Evidence 和角色上下文。验证角色私有回忆、GM 日常补全、玩家行为及重大事项确认、玩家内心专属、冲突与真实告知、召回、替换和读档。不改底座、SDK、锁、依赖或旧档，不接远程服务。
+
+[经历插件](src/plugins/backstory/index.ts)与[应用入口](src/adapters/backstory.ts)分开记录共同事实、主观回忆与待确认选项。角色和 GM 的自由文本只进入指定角色个人视角。玩家一般行为与重大事项同样需要玩家决定，私人内心只能由玩家补充。补记时间和过去时期分开，后续实际披露只引用角色有权读取的当面对话。仅在选择该插件的世界生效，按主题词召回。参见[说明](CANON_DESIGN.md)、[演示](src/backstory-demo.ts)和[专项验证](tests/backstory.test.ts)。
+
+本地 npm.cmd run check 通过。node --test --test-concurrency=5 tests/*.test.ts 共 371/371，零跳过。九项专项包含独立只读替换、兼容版本、缺依赖、权限与过期回复。第一章私有样本核验 11 次对话输入、1 次委托决策输入与重开。另验交互建档与二次启动。当前只允许模板选项形成共同事实，未接入自由文本语义裁决、自动生成或日结记忆改写。
+
+### R4 Jev 1.16 接入准备与离线评测（2026-12-18）
+
+2026-12-18 · verified（离线，真实 API 待接入）。类型、架构、SDK、结构化决策与经历基线 18/18。复用 ADR-011 的 TypeSafe HTTP 插件。允许本台账、JEV.md、src/adapters/jev-evaluation.ts、src/jev-cases.ts、src/jev-eval.ts、scripts/jev.ps1、tests/jev-eval.test.ts 及 data/experiments/jev/ 本地报告。验证官方版本、成批问题、中日混合样本、指标、费用、凭据隔离与异常。仅离线验证，不读取真实凭据，不调用付费接口，不改游戏运行时、底座、SDK、依赖或存档。
+
+[试跑说明](JEV.md)、[PowerShell 入口](scripts/jev.ps1)和[评测器](src/adapters/jev-evaluation.ts)已完成。固定 TypeSafe 官方全球端点与 jev-1.16.0。默认离线，显式真实模式默认单次三题。单进程预算最高 0.10 美元，顺序请求，未知用量单列并停止。与游戏写入隔离。中文、日文和混合输入共 24 例，覆盖记忆排序、历史补全权限及冲突、多人对话和输入意图。
+
+本地 npm.cmd run check、git diff --check 通过。node --test --test-concurrency=5 tests/*.test.ts 377/377，零跳过。离线命令行 24 次模拟请求、54 个判断，PowerShell 两轮 48 次、108 个判断。六项新增测试核对请求、响应、计分、预算、取消与错误隔离。未读取真实密钥，未访问付费接口，未测真实质量、延迟或费用。
+
+### R4 Jev 记忆二次排序（2026-12-18）
+
+2026-12-18 · verified（本地离线）。基线类型检查及架构、SDK、结构化决策、Jev 评测、词法和向量召回测试 26/26。允许本台账、JEV.md、src/sdk/services/context-order.ts（新增能力）、src/plugins/{context-builder,decision-pi,typed-decision-jev,memory-rerank}/index.ts、src/adapters/rerank-world.ts、tests/memory-rerank.test.ts、src/jev-cases.ts（复用评分请求）、src/jev-recall-demo.ts、scripts/jev.ps1。仅本地离线验证真实对话链路的可选重排，保持现有服务契约、内核、存档、依赖和默认装配不变。
+
+可选记忆重排已接入 Pi 普通、角色状态、日语回复的上下文准备路径。仅调整已选且获准外发的 L1 记忆，保留其他位置，使用独立评分服务。默认关闭，显式启用后每次挂载默认 32 次、每次 1500 毫秒。失败时保留原序，取消或卸载中断等待。独立评测与运行时复用同一份问题构造逻辑。
+
+npm.cmd run check 及 node --test --test-concurrency=5 tests/*.test.ts 全部通过，384/384，零跳过。新增 7 项覆盖跨日 Pi 对话、请求最小化、预算与权限、独立替换、版本升级、缺失依赖、超时与取消、并发限额及非法排序。PowerShell -Recall 离线演示通过。本轮未读取真实密钥，未调用付费接口。装配与单次实测见 [JEV.md](JEV.md)。
+
+### R4 共用结构化判断服务（2026-12-18）
+
+2026-12-18 · verified（离线）。基线类型检查、架构、SDK、结构化判断、评测、重排和召回 33/33。允许本台账、JEV.md、package.json、package-lock.json、src/sdk/services/decision-gateway.ts（新增）、src/plugins/{decision-gateway,memory-rerank,typed-decision-jev}/、src/adapters/{decision-gateway,rerank-world,jev-evaluation,jev-pricing}.ts、src/jev-recall-demo.ts、scripts/jev.ps1、tests/{decision-gateway,memory-rerank}.test.ts。由适配层注入锁定版本的队列，使用现有契约的具名服务共享调度，验证权限、预算、统计、取消与错误隔离。仅本地模拟，不调用付费接口，不修改冻结文件或架构测试。
+
+[公共判断服务](JEV.md)已接入玩家意图解释与跨日记忆重排，默认按世界挂载共享队列、调用与费用上限。适配层使用 p-queue 10.0.0（MIT），业务插件沿用具名能力。权限在排队、发送和回包时检查。修复了服务端限流后队列可能提前发出下一请求的竞态。支持替换供应商、新任务独立授权与用量归集。未启用跨角色合批、共享结果缓存、跨进程预算或自动重试。
+
+本地 npm.cmd run check、git diff --check 与 node --test --test-concurrency=5 tests/*.test.ts 通过，398/398，零跳过。新增判断服务回归 14 项。PowerShell -Shared、-Recall 与 -Suite 离线通过，联合演示两次模拟请求，独立评测 24 次请求、54 个判断。真实 API 未调用。
+
+### R4 Jev 任务分工与缓存可行性（2026-12-18）
+
+2026-12-18 · reviewed（方案评估）。类型检查、架构、SDK、判断服务、重排与评测基线 36/36。允许本台账、JEV.md、JEV_TASKS.md，核对现行调用、官方计费及本地离线样例，评估复用收益与权限边界。本轮为方案评估，不改运行时、依赖或存档，不发起模型请求。
+
+[任务与缓存评估](JEV_TASKS.md)已区分两类现有运行路径、样例和后续候选。按原实测报告 ID 对齐当前 24 个样例，共 4 组问题模板、24 份不同请求，原报告合计 12,245 输入 Token。离线模拟复查地点、近期对白、在场成员、记忆内容及候选顺序对请求的影响。建议优先按版本复用原作加工成果，暂不在实时对话应用共享结果缓存。本轮仅形成分析文档，不代表候选功能已实现。
+
+### R4 独立跨日总结模型与往事归属（2026-12-18）
+
+2026-12-18 · implemented（本地验证，全量回归受限）。基线类型、架构、SDK、跨日记忆、召回、前史与认知检查 34/34。允许本台账、MEMORY_SUMMARY.md、JEV_TASKS.md、src/adapters/summary-model.ts、src/plugins/decision-pi/{index,summary,json-call}.ts（含每次发送前授权）、tests/summary-model.test.ts、src/summary-demo.ts。沿用现有角色证据、跨日生成与存储契约，独立配置模型并验证往事讲述、旁听、分歧和隔离。只用本地模拟，不改冻结底座、依赖或已有存档。
+
+[跨日总结接入说明](MEMORY_SUMMARY.md)记录 V2/V3 选择、独立授权与存档限制。讲述按当天记录，依据可见证据还原发言者，保留补充、否认和不同说法。跨日总结、角色回复和认知复查可分开配置，无新增 Jev 调用。更换模型需独立存档，尚未验证真实模型的质量与成本。
+
+最终 TypeScript 静态检查通过。禁网、禁子进程下相关测试 26/26（含新增 7 项，覆盖六种情景、SQLite 重开召回及失败重试），另补测 46/46 和剧情 4/4。全量回归累计通过 346 项后，自动审批因未授权的 Visual Studio 遥测请求中止执行。隔离环境无法启动 Windows 存档升级所需的 PowerShell 子进程，相关用例未全部复验。各次统计有重叠。
+
+### R4 通用生成模型配置与同档冷切换（2026-12-18）
+
+2026-12-18 · implemented（离线验证）。基线静态检查与架构、跨日、判断服务等测试 27/27。本轮允许本台账、MODEL_ACCESS.md、MEMORY_SUMMARY.md、src/adapters/model-access.ts、src/plugins/decision-pi/{json-call,index,summary,character-initializer}.ts（含从业务输入取得角色编号用于用量归集）、src/summary-demo.ts、tests/model-access.test.ts。沿用 Pi、Cordis 及现有服务，按任务绑定模型，验证授权、限流、用量及新组合跨模型重开存档。仅本地模拟，不改已冻结底座、存档格式、依赖、旧组合或权限。
+
+[生成模型入口](MODEL_ACCESS.md)接入角色决策、总结、认知复查、人格审核、初始化、GM 开局和通行判断。按实例共享队列、调用上限、费用预留与任务及角色用量，按任务和供应商独立核验授权。新装配已验证更换供应商、模型、输出上限后使用同一 SQLite 存档继续对话。旧档未迁移。日常 GM、字幕、知识加工另行接入，真实模型质量、账单与延迟待测。
+
+类型检查通过。首次扩大离线验证 140/144，命令行 1 项及双语导入 3 项需要子进程，隔离环境拒绝运行。补充用量缺失用例后排除上述 4 项，最终相关测试 141/141（含新增 9 项、依赖边界和架构锁）。未调用真实模型。
+
+### R4 模型计价、配置与连接检查（2026-12-18）
+
+2026-12-18 · implemented（禁网验证）。静态检查和模型、记忆、架构基线 23/23。允许本台账、MODEL_ACCESS.md、models.example.json、src/adapters/{model-access,model-pricing,model-config}.ts、src/model-check.ts、tests/model-config.test.ts、scripts/models.ps1。复用已有 Pi 和队列，按模型配置可选计价，支持本地配置、兼容接口与显式连接检查。只做禁网模拟，不使用真实密钥，不改依赖、底座、已有存档或世界规则。
+
+[模型配置及连接测试](MODEL_ACCESS.md)已复用 Pi AI 0.84.1 的流式 Chat Completions 适配器。支持按量、整次阶梯、按次、倍率、独立人民币与美元预算。运行初始化生成未跟踪的本地 data/models.json 模板，已核验列表和离线模拟。TypeScript 及架构检查通过，相关离线测试 149/149，含新增 8 项。PowerShell 入口通过语法检查，-List 与 -Task summary 离线运行通过，未运行真实网络或计费操作。测试范围继续排除依赖子进程的命令行与双语导入用例。
+
 ## 变更审批
 
 - 世界内容新增加、功能插件兼容实现独立升级：不需要修改 kernel、已有 SDK 或其它插件；需替换与兼容测试。

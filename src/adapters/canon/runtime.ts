@@ -53,8 +53,8 @@ export interface CanonScene {
     work: string; profile: string; motive: string; opens: string; closes: string };
 }
 
-function extract(file: string, selection: CanonOpening, scene: CanonScene) {
-  const { source, route, actor, through, pin } = selection;
+export function readCanon<T>(file: string, selection: CanonOpening, read: (db:DatabaseSync)=>T) {
+  const { source, pin } = selection;
   if (!pin.scenarioId || createHash("sha256").update(readFileSync(file)).digest("hex") !== selection.digest)
     throw Error("canon_release_mismatch");
   const db = new DatabaseSync(file, { readOnly: true });
@@ -62,42 +62,42 @@ function extract(file: string, selection: CanonOpening, scene: CanonScene) {
     db.exec("PRAGMA trusted_schema=OFF; BEGIN");
     const book = db.prepare("SELECT work,role FROM source_document WHERE id=?").get(source);
     if (book?.work !== pin.worldId || book.role !== "original") throw Error("canon_book_mismatch");
-    const grants = scene.settings.map(fact => ({ source, actor, fact }));
-    const { facts } = previewKnowledge(db, { source, route, actor, through, grants });
-    if (facts.length !== grants.length || facts.some(f => f.kind !== "setting")) throw Error("canon_setting_unavailable");
-    const settings = facts.map(f => ({ id: String(f.id), text: String(f.summary) }));
-    const offer = scene.offer;
-    if (!offer) return { settings, event: null };
-    const row = db.prepare(`SELECT e.title,e.location,e.relation,e.anchor,e.days,min(s.ordinal) AS first
-      FROM canon_event e JOIN event_evidence x ON (x.source,x.event_id)=(e.source,e.id)
-      JOIN segment s ON (s.source,s.locator)=(x.source,x.locator)
-      WHERE e.source=? AND e.id=? AND x.role='body' GROUP BY e.source,e.id`).get(source,offer.event);
-    const cutoff = db.prepare("SELECT ordinal FROM segment WHERE source=? AND locator=?").get(source,through);
-    const present = db.prepare("SELECT 1 FROM event_participant WHERE source=? AND event_id=? AND actor=?");
-    if (!row || !cutoff || !row.location || Number(row.first) <= Number(cutoff.ordinal) ||
-        actor === offer.requester || ![actor,offer.requester].every(id => present.get(source,offer.event,id)) ||
-        parseStoryTime(offer.opens) >= parseStoryTime(offer.closes)) throw Error("canon_event_unavailable");
-    return { settings, event: { id: offer.event, title: String(row.title), location: String(row.location),
-      relation: row.relation, anchor: row.anchor, days: row.days } };
+    return read(db);
   } finally { db.close(); }
 }
 
-/** Single-actor, single-commission slice. Bind the scenario clock BEFORE the event time projector. */
-export function composeCanonScene(base: WorldProfile, files: { canon: string; cif: string },
-  selected: CanonOpening, scene: CanonScene) {
-  const { settings, event } = extract(files.canon, selected, scene);
-  const loaded = withCifCatalog(base, files.cif, selected.pin);
-  const cif = loaded.plugins.find(p => p.module.id === "character-cif")!;
-  const roster = object(cif.config).actors;
-  if (!Array.isArray(roster) || roster.length !== 1 || object(roster[0]).actorId !== selected.actor)
-    throw Error("canon_actor_mismatch");
-  const offer = scene.offer;
-  const history = eventEvidenceWorld(loaded, offer ? [{
+export function readSettings(db: DatabaseSync, selection: CanonOpening, ids: string[]) {
+  const {source,route,actor,through} = selection;
+  const grants = ids.map(fact => ({ source, actor, fact }));
+  const { facts } = previewKnowledge(db, { source, route, actor, through, grants });
+  if (facts.length !== grants.length || facts.some(f => f.kind !== "setting")) throw Error("canon_setting_unavailable");
+  return facts.map(f => ({ id: String(f.id), text: String(f.summary) }));
+}
+
+export function readEvent(db: DatabaseSync, selection: CanonOpening,
+  offer: { event:string; opens:string; closes:string }, participants: string[]) {
+  const {source,through} = selection;
+  const row = db.prepare(`SELECT e.title,e.location,e.relation,e.anchor,e.days,min(s.ordinal) AS first
+    FROM canon_event e JOIN event_evidence x ON (x.source,x.event_id)=(e.source,e.id)
+    JOIN segment s ON (s.source,s.locator)=(x.source,x.locator)
+    WHERE e.source=? AND e.id=? AND x.role='body' GROUP BY e.source,e.id`).get(source,offer.event);
+  const cutoff = db.prepare("SELECT ordinal FROM segment WHERE source=? AND locator=?").get(source,through);
+  const present = db.prepare("SELECT 1 FROM event_participant WHERE source=? AND event_id=? AND actor=?");
+  if (!row || !cutoff || !row.location || Number(row.first) <= Number(cutoff.ordinal) ||
+      !participants.length || new Set(participants).size !== participants.length || !participants.every(id => present.get(source,offer.event,id)) ||
+      parseStoryTime(offer.opens) >= parseStoryTime(offer.closes)) throw Error("canon_event_unavailable");
+  return { id: offer.event, title: String(row.title), location: String(row.location),
+    relation: row.relation, anchor: row.anchor, days: row.days };
+}
+
+export function mountCanon(loaded: WorldProfile, opening: Json, events: string[],
+  audience: Json, provider: WorldProfile["plugins"][number], cast = false) {
+  const history = eventEvidenceWorld(loaded, events.length ? [{
     module: { module: recordedMetadata, config: null },
-    bindings: [{ eventType: "commission.received", service: RECORDED_METADATA_V1 }],
+    bindings: events.map(eventType=>({eventType,service:RECORDED_METADATA_V1})),
   }] : []);
   const timed = withWorldSchedule(activityClockWorld(history), { trips: [], notices: [] });
-  const opened = withWorldOpening(timed, scene.opening);
+  const opened = withWorldOpening(timed, opening);
   const plugins = opened.plugins.map(p => {
     if (p.module.id !== "context-builder") return p;
     const config = object(p.config);
@@ -110,10 +110,27 @@ export function composeCanonScene(base: WorldProfile, files: { canon: string; ci
   });
   const builder = plugins.findIndex(p => p.module.id === "context-builder");
   if (builder < 0) throw Error("canon_context_missing");
-  plugins.splice(builder, 0, { module: scopedCognition(COGNITION_SOURCE), config: { actor: selected.actor } },
+  plugins.splice(builder, 0, { module: scopedCognition(COGNITION_SOURCE,cast), config: audience },provider);
+  return { ...opened, plugins };
+}
+
+/** Single-actor, single-commission slice. Bind the scenario clock BEFORE the event time projector. */
+export function composeCanonScene(base: WorldProfile, files: { canon: string; cif: string },
+  selected: CanonOpening, scene: CanonScene) {
+  const { settings, event } = readCanon(files.canon, selected, db=>({
+    settings: readSettings(db,selected,scene.settings),
+    event: scene.offer ? readEvent(db,selected,scene.offer,[selected.actor,scene.offer.requester]) : null,
+  }));
+  const loaded = withCifCatalog(base, files.cif, selected.pin);
+  const cif = loaded.plugins.find(p => p.module.id === "character-cif")!;
+  const roster = object(cif.config).actors;
+  if (!Array.isArray(roster) || roster.length !== 1 || object(roster[0]).actorId !== selected.actor)
+    throw Error("canon_actor_mismatch");
+  const offer = scene.offer;
+  const mounted = mountCanon(loaded,scene.opening,offer ? ["commission.received"] : [],{actor:selected.actor},
     { module: canonContext, config: { revision: selected.digest, actor: selected.actor,
     source: selected.source, route: selected.route, through: selected.through, facts: settings, request: offer?.task ?? null } });
-  const mounted = { ...opened, plugins };
+  const {plugins} = mounted;
   if (!offer || !event) return { profile: declaredActionWorld(mounted), candidate: null };
   const { node, opens, closes, task, title, requester, work, profile, motive } = offer;
   const board = event.location;

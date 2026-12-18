@@ -6,7 +6,7 @@ import { navigation, openingNavigation } from "../plugins/navigation/index.ts";
 import {
   activityNavigation, independentActivityNavigation, openingActivityNavigation, openingIndependentActivityNavigation,
 } from "../plugins/navigation/timed.ts";
-import { worldOpening, worldOpeningWithGrants } from "../plugins/opening/index.ts";
+import { worldOpening, worldOpeningWithGrants, worldOpeningWithRelationships, worldOpeningWithProfile } from "../plugins/opening/index.ts";
 import { activityClock } from "../plugins/world-clock/index.ts";
 import { agentCampus } from "./agent-campus.ts";
 import { village } from "./profiles.ts";
@@ -14,6 +14,9 @@ import { village } from "./profiles.ts";
 export function withWorldOpening<T extends WorldProfile>(
   base: T, config: Json, exposeGrants = false,
 ): Omit<T, keyof WorldProfile> & WorldProfile {
+  const settings = config && typeof config === "object" && !Array.isArray(config) ? config : {};
+  const opening = settings.playerProfile === true ? worldOpeningWithProfile :
+    Object.hasOwn(settings, "relationships") ? worldOpeningWithRelationships : exposeGrants ? worldOpeningWithGrants : worldOpening;
   const navigator = base.plugins.find(entry => entry.module.id === "navigation");
   if (!navigator) throw Error("opening_navigation_missing");
   const original = navigator.module;
@@ -26,7 +29,7 @@ export function withWorldOpening<T extends WorldProfile>(
   const plugins: WorldProfile["plugins"][number][] = [];
   for (const entry of base.plugins) {
     if (entry === navigator) {
-      plugins.push({ ...entry, module: replacement }, { module: exposeGrants ? worldOpeningWithGrants : worldOpening, config });
+      plugins.push({ ...entry, module: replacement }, { module: opening, config });
       if (!hasBuilder) plugins.push({ module: contextBuilder([source]), config: { sources: [source] } });
     } else if (entry.module.id === "context-builder") {
       const settings = object(entry.config);

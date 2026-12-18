@@ -1,0 +1,40 @@
+{
+  "providers": {
+    "main": {
+      "baseUrl": "https://example.invalid/v1",
+      "maxTokensField": "max_tokens",
+      "streamUsage": true
+    }
+  },
+  "models": {
+    "quality": {
+      "provider": "main",
+      "model": "your-chat-model",
+      "contextWindow": 32768,
+      "maxTokens": 2048,
+      "timeoutMs": 30000
+    },
+    "compact": {
+      "provider": "main",
+      "model": "your-summary-model",
+      "contextWindow": 32768,
+      "maxTokens": 2048,
+      "timeoutMs": 30000
+    }
+  },
+  "defaultModel": "quality",
+  "tasks": {
+    "character": "quality",
+    "summary": "compact",
+    "opening": "quality",
+    "cognition": "quality",
+    "identity": "quality",
+    "initialization": "quality",
+    "passage": "quality"
+  },
+  "limits": {
+    "concurrency": 2,
+    "maxQueued": 8,
+    "maxCalls": 100
+  }
+}

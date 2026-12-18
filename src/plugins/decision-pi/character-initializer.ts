@@ -16,7 +16,7 @@ export function piCharacterInitializer(binding: PiBinding, useRetry = false): Pl
             JSON.stringify(brief), value => {
               if (!value || typeof value !== "object" || Array.isArray(value)) throw new ModelError("pi_response_invalid", true);
               return value as Json;
-            }, signal,
+            }, signal, { actorId: brief.actorId },
           );
         },
       } satisfies CharacterInitializerV1);

@@ -15,7 +15,8 @@
     "@deepseek-ai/cordis": "4.0.1",
     "@earendil-works/pi-ai": "0.84.1",
     "@xmldom/xmldom": "0.9.12",
-    "fflate": "0.8.4"
+    "fflate": "0.8.4",
+    "p-queue": "10.0.0"
   },
   "devDependencies": {
     "@types/node": "24.3.0",

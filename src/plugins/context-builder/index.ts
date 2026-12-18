@@ -1,6 +1,7 @@
 import { PERCEPTION_V1, projectObservation, type PerceptionV1 } from "../../sdk/services/perception.ts";
 import { object, type PluginModule } from "../../sdk/index.ts";
 import { normalizeAgentObservation } from "../../sdk/services/agent.ts";
+import { CONTEXT_ORDER_V1, ORDERED_CONTEXT_V1, type ContextOrderV1, type OrderedContextV1 } from "../../sdk/services/context-order.ts";
 import { CONTEXT_V1, type ContextFragment, type ContextQuery, type ContextSourceBinding, type ContextSourceV1, type ContextV1 } from "../../sdk/services/context.ts";
 
 interface Row { source: string; fragment: ContextFragment; line: string; }
@@ -21,13 +22,17 @@ function choose(rows: Row[], budget: number) {
   for (const r of rows.filter(r => !r.fragment.required).sort((a, b) => b.fragment.priority - a.fragment.priority || order(a, b))) {
     if (r.line.length <= left) { selected.push(r); left -= r.line.length; }
   }
-  return { text: selected.sort(order).map(r => r.line).join(""), omitted: rows.length - selected.length };
+  selected.sort(order);
+  return { selected, text: selected.map(r => r.line).join(""), omitted: rows.length - selected.length };
 }
 
 /** Explicit Cordis dependency list; no new registry or world-specific branches. */
-export function contextBuilder(bindings: readonly ContextSourceBinding[], perceived = false): PluginModule {
+export function contextBuilder(bindings: readonly ContextSourceBinding[], perceived = false, orderedSource?: string): PluginModule {
   const sources = bindings.map(b => ({ service: b.service, scope: b.scope }));
-  return { id: "context-builder", version: "1.0.0", inject: [...sources.map(s => s.service), ...(perceived ? [PERCEPTION_V1] : [])], provides: [CONTEXT_V1], apply(ctx, config) {
+  if (orderedSource !== undefined && !sources.some(s => s.service === orderedSource && s.scope === "actor")) throw Error("context_order_source_invalid");
+  return { id: orderedSource ? "context-builder-ordered" : "context-builder", version: "1.0.0",
+    inject: [...sources.map(s => s.service), ...(perceived ? [PERCEPTION_V1] : []), ...(orderedSource ? [CONTEXT_ORDER_V1] : [])],
+    provides: orderedSource ? [CONTEXT_V1, ORDERED_CONTEXT_V1] : [CONTEXT_V1], apply(ctx, config) {
     const perception = perceived ? ctx.get(PERCEPTION_V1) as PerceptionV1 : undefined;
     const settings = object(config);
     if (sources.length > 32 || new Set(sources.map(s => s.service)).size !== sources.length || sources.some(s => !/^world\.context-source\.[a-z0-9-]+\.v1$/.test(s.service) || (s.scope !== "public" && s.scope !== "actor")) || JSON.stringify(settings.sources) !== JSON.stringify(sources)) throw Error("context_sources_invalid");
@@ -39,7 +44,7 @@ export function contextBuilder(bindings: readonly ContextSourceBinding[], percei
     const publicBudget = budget("publicChars", 12_000, 40_000), actorBudget = budget("actorChars", 20_000, 40_000), dynamicBudget = budget("dynamicChars", 110_000, 160_000);
     if (publicBudget + actorBudget + dynamicBudget + header.length > 180_000) throw Error("context_budget_invalid");
     const resolved = sources.map(s => ({ ...s, source: ctx.get(s.service) as ContextSourceV1 }));
-    const service: ContextV1 = { build(observation, actions) {
+    function collect(...[observation, actions]: Parameters<ContextV1["build"]>) {
       const raw = normalizeAgentObservation(observation);
       const input = perception ? projectObservation(perception.view(raw.self.id), raw) : raw;
       const projectedActions = actions.map(a => ({ id: a.id, description: a.description, fields: a.fields.map(f => ({ name: f.name, description: f.description, maxLength: f.maxLength })) }));
@@ -66,8 +71,27 @@ export function contextBuilder(bindings: readonly ContextSourceBinding[], percei
       const actor = choose(stable.filter(r => r.fragment.audience.kind === "actor"), actorBudget);
       const dynamic = choose(rows.filter(r => r.fragment.stability === "dynamic"), dynamicBudget - tail.length);
       const publicPrefix = header + pub.text, stablePrefix = publicPrefix + actor.text;
-      return { publicPrefix, stablePrefix, prompt: stablePrefix + dynamic.text + tail, omitted: pub.omitted + actor.omitted + dynamic.omitted };
-    } };
-    ctx.provide(CONTEXT_V1, service);
+      const built = { publicPrefix, stablePrefix, prompt: stablePrefix + dynamic.text + tail, omitted: pub.omitted + actor.omitted + dynamic.omitted };
+      return { built, input, tail, rows: dynamic.selected };
+    }
+    ctx.provide(CONTEXT_V1, { build: (...args) => collect(...args).built } satisfies ContextV1);
+    if (orderedSource) {
+      const ranker = ctx.get(CONTEXT_ORDER_V1) as ContextOrderV1;
+      ctx.provide(ORDERED_CONTEXT_V1, { prepare(...args) {
+        // Finish synchronous reads while the vector snapshot is still active.
+        const { built, input, tail, rows } = collect(...args);
+        const slots = rows.filter(r => r.source === orderedSource);
+        return async signal => {
+          if (signal?.aborted) throw Error("context_order_cancelled");
+          if (slots.length < 2) return built.prompt;
+          const indices = await ranker.order(input.self.id, input.playerText, slots.map(r => r.fragment.text), signal);
+          if (signal?.aborted) throw Error("context_order_cancelled");
+          if (!Array.isArray(indices) || indices.length !== slots.length || new Set(indices).size !== slots.length ||
+              !Array.from(indices).every(i => Number.isInteger(i) && i >= 0 && i < slots.length)) return built.prompt;
+          let next = 0;
+          return built.stablePrefix + rows.map(r => r.source === orderedSource ? slots[indices[next++]].line : r.line).join("") + tail;
+        };
+      } } satisfies OrderedContextV1);
+    }
   } };
 }
