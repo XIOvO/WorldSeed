@@ -1,0 +1,304 @@
+/* F6: Models configuration center — adapts automatically to both cloud (light) and tea (dark) themes */
+.vn-models-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 28px;
+  color: var(--ink);
+}
+
+.vn-models-loading {
+  padding: 24px 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.vn-models-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vn-models-mode-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vn-models-label {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.vn-models-save-btn {
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-on);
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.vn-models-save-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.vn-models-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vn-models-alert {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.vn-models-alert.is-ok {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent-mid);
+}
+
+.vn-models-alert.is-err {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border: 1px solid var(--danger-line);
+}
+
+.vn-models-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+
+.vn-models-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.vn-models-tab:hover {
+  background: var(--surface-hover);
+}
+
+.vn-models-tab.is-active {
+  background: var(--accent);
+  color: var(--accent-on);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.vn-models-badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.vn-models-tab.is-active .vn-models-badge {
+  background: rgba(128, 128, 128, 0.22);
+  color: var(--accent-on);
+}
+
+.vn-models-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vn-models-card {
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vn-models-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.vn-models-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.vn-models-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+}
+
+.vn-models-field > span {
+  color: var(--ink-muted);
+}
+
+.vn-models-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.vn-models-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.vn-models-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.vn-models-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vn-models-item {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vn-models-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.vn-models-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vn-models-key-ok {
+  font-size: 11.5px;
+  color: var(--accent-ink);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+.vn-models-key-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.vn-models-mini-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vn-models-mini-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--accent-ink);
+}
+
+.vn-models-mini-btn.is-danger {
+  color: var(--danger-ink);
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+}
+
+.vn-models-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.vn-models-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vn-models-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vn-models-task-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.vn-models-task-desc {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.vn-models-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+}
+
+
+
+.vn-models-root .ws-model-savebar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface-solid, #222732);
+  color: var(--ink, #fff);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.ws-model-savebar small { display: block; overflow-wrap:anywhere; }
+.ws-model-savebar .is-err { color:var(--danger-ink, #d96255); }
+.ws-model-savebar button { flex:none; white-space:nowrap; }
+.ws-model-picker { display:flex; flex-wrap:wrap; gap:6px; min-width:0; align-items:center; }
+.ws-model-picker select { min-width:0; max-width:100%; flex:1 1 130px; }
+.ws-model-picker small { flex-basis:100%; color:var(--ink-muted); }

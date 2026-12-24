@@ -1,0 +1,137 @@
+/* SillyTavern-style LLM Sampling Presets & Sliders */
+.vn-models-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+}
+
+.vn-models-preset-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.vn-models-preset-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vn-models-preset-ops {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.vn-models-import-btn {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.vn-models-preset-save-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vn-models-preset-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.vn-models-preset-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vn-models-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  overflow: hidden;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.vn-models-preset-chip:hover {
+  border-color: var(--accent);
+}
+
+.vn-models-preset-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.vn-models-preset-pill {
+  font-size: 11px;
+  padding: 3px 9px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.vn-models-preset-chip.is-active .vn-models-preset-pill {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.vn-models-preset-del {
+  border: none;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  padding: 2px 7px 2px 5px;
+  cursor: pointer;
+}
+
+.vn-models-preset-del:hover {
+  color: #d9534f;
+}
+
+.vn-models-sampling-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 10px;
+}
+
+.vn-models-slider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vn-models-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.vn-models-slider-head strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.vn-models-range {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+

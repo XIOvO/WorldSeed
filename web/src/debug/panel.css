@@ -1,0 +1,343 @@
+/* Scoped & theme-adaptive: inherits WorldSeed cloud (light) / tea (dark) tokens when embedded */
+.ws-debug {
+  --dbg-line: var(--border, rgba(232, 223, 210, 0.18));
+  --dbg-line-strong: var(--border-strong, rgba(232, 223, 210, 0.32));
+  --dbg-accent: var(--accent, #e8dfd2);
+  --dbg-accent-soft: var(--accent-soft, rgba(232, 223, 210, 0.14));
+  --dbg-accent-ink: var(--accent-ink, #f5efe6);
+  --dbg-accent-on: var(--accent-on, #202229);
+  --dbg-ink: var(--ink, #f4f0ea);
+  --dbg-body: var(--ink-body, #eee9e2);
+  --dbg-dim: var(--ink-muted, #b5afa6);
+  --dbg-surface: var(--surface-soft, rgba(44, 46, 54, 0.72));
+  --dbg-surface-strong: var(--surface-strong, rgba(34, 36, 43, 0.92));
+  --dbg-surface-hover: var(--surface-hover, rgba(239, 233, 224, 0.12));
+  --dbg-surface-solid: var(--surface-solid, #202229);
+  --dbg-danger: var(--danger-ink, #fce4e2);
+  color: var(--dbg-ink);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.ws-debug.is-standalone {
+  min-height: 100dvh;
+  background: radial-gradient(circle at top right, #232732, #12151c 70%);
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+.ws-debug * {
+  box-sizing: border-box;
+}
+
+.ws-debug h2,
+.ws-debug h3,
+.ws-debug p {
+  margin: 0;
+}
+
+.ws-debug.is-standalone main {
+  max-width: 1360px;
+  margin: auto;
+  padding: 24px 4% 32px;
+}
+
+.ws-debug.is-embedded main {
+  padding: 0 0 24px;
+}
+
+.ws-debug header,
+.ws-debug .brand,
+.ws-debug .tools,
+.ws-debug .line,
+.ws-debug nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ws-debug header,
+.ws-debug .line {
+  justify-content: space-between;
+}
+
+.ws-debug header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--dbg-line);
+}
+
+.ws-debug .ws-debug-subhead {
+  font-size: 12.5px;
+  color: var(--dbg-dim);
+  letter-spacing: 0.04em;
+}
+
+.ws-debug .brand {
+  font-weight: 650;
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--dbg-ink);
+}
+
+.ws-debug .brand b {
+  background: var(--dbg-accent);
+  color: var(--dbg-accent-on);
+  padding: 6px 11px;
+  border-radius: 10px;
+  font: 700 20px Georgia, serif;
+}
+
+.ws-debug small,
+.ws-debug p,
+.ws-debug label {
+  font-size: 12.5px;
+  color: var(--dbg-dim);
+  font-weight: 400;
+}
+
+.ws-debug small {
+  display: block;
+}
+
+.ws-debug button,
+.ws-debug input,
+.ws-debug select {
+  font: inherit;
+  color: var(--dbg-ink);
+  accent-color: var(--dbg-accent);
+  border: 1px solid var(--dbg-line-strong);
+  background: var(--dbg-surface-strong);
+  padding: 6px 12px;
+  border-radius: 8px;
+  max-width: 100%;
+}
+
+.ws-debug select option {
+  background: var(--dbg-surface-solid);
+  color: var(--dbg-ink);
+}
+
+.ws-debug button,
+.ws-debug select,
+.ws-debug summary,
+.ws-debug label {
+  cursor: pointer;
+}
+
+.ws-debug button:hover,
+.ws-debug select:hover,
+.ws-debug summary:hover {
+  color: var(--dbg-accent-ink);
+  background: var(--dbg-surface-hover);
+}
+
+.ws-debug .status {
+  margin: 14px 0 10px;
+  color: var(--dbg-accent-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ws-debug .stats,
+.ws-debug .grid {
+  display: grid;
+  gap: 12px;
+}
+
+.ws-debug .stats {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.ws-debug .stats > div,
+.ws-debug article,
+.ws-debug aside {
+  background: var(--dbg-surface);
+  border: 1px solid var(--dbg-line);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.ws-debug .stats > div {
+  padding: 12px 14px;
+}
+
+.ws-debug .stats b {
+  display: block;
+  font-size: 15.5px;
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--dbg-ink);
+}
+
+.ws-debug nav {
+  border-bottom: 1px solid var(--dbg-line);
+  margin-top: 14px;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.ws-debug nav button {
+  background: var(--dbg-surface);
+  border: 1px solid var(--dbg-line);
+  color: var(--dbg-dim);
+  font-weight: 500;
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+
+.ws-debug nav button[aria-pressed="true"] {
+  background: var(--dbg-accent);
+  color: var(--dbg-accent-on);
+  border-color: var(--dbg-accent);
+  font-weight: 600;
+}
+
+.ws-debug .search {
+  margin: 12px 0;
+}
+
+.ws-debug .grid {
+  grid-template-columns: minmax(220px, 32%) 1fr;
+}
+
+.ws-debug aside,
+.ws-debug article {
+  height: clamp(320px, calc(100dvh - 430px), 680px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dbg-line-strong) transparent;
+  overscroll-behavior: contain;
+}
+
+.ws-debug aside {
+  padding: 8px;
+}
+
+.ws-debug aside select {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.ws-debug aside button {
+  text-align: left;
+  display: block;
+  border: 0;
+  padding: 10px 12px;
+  width: 100%;
+  background: transparent;
+  color: var(--dbg-ink);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.ws-debug aside button[aria-pressed="true"] {
+  background: var(--dbg-accent-soft);
+  box-shadow: inset 3px 0 var(--dbg-accent);
+  color: var(--dbg-accent-ink);
+}
+
+.ws-debug aside small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-debug aside span,
+.ws-debug .tag {
+  color: var(--dbg-accent-ink);
+  font: 11.5px/1.8 Consolas, monospace;
+  float: right;
+  margin-left: 8px;
+}
+
+.ws-debug article {
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+
+.ws-debug h2 {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--dbg-ink);
+}
+
+.ws-debug h3 {
+  font-size: 14px;
+  color: var(--dbg-ink);
+  margin-top: 12px;
+}
+
+.ws-debug p {
+  margin: 8px 0;
+}
+
+.ws-debug details {
+  border-top: 1px solid var(--dbg-line);
+  margin-top: 10px;
+}
+
+.ws-debug summary {
+  padding: 8px 0;
+  color: var(--dbg-body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ws-debug pre {
+  font: 12.5px/1.7 Consolas, "Microsoft YaHei", monospace;
+  white-space: pre-wrap;
+  background: var(--dbg-surface-strong);
+  padding: 12px;
+  margin: 0;
+  border-radius: 8px;
+  color: var(--dbg-body);
+  border: 1px solid var(--dbg-line);
+}
+
+.ws-debug .fragment {
+  border-left: 2px solid var(--dbg-accent);
+  padding: 8px 14px;
+  background: var(--dbg-accent-soft);
+  margin: 10px 0;
+  border-radius: 0 8px 8px 0;
+  color: var(--dbg-body);
+}
+
+.ws-debug .fragment strong {
+  color: var(--dbg-accent-ink);
+}
+
+.ws-debug .bad {
+  color: var(--dbg-danger);
+}
+
+@media (max-width: 860px) {
+  .ws-debug .grid {
+    grid-template-columns: 1fr;
+  }
+  .ws-debug aside {
+    height: auto;
+    max-height: 220px;
+  }
+  .ws-debug article {
+    height: auto;
+    min-height: 260px;
+    padding: 14px;
+  }
+}
+
+.ws-debug .ws-journal {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--dbg-line);
+  background: var(--dbg-surface);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.ws-debug .ws-journal .line { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; }
+.ws-debug .ws-journal p { margin:4px 0; }
+.ws-debug .ws-journal small { color:var(--dbg-dim); }
+.ws-debug .ws-journal input { flex:1; min-width:120px; }
+.ws-debug .ws-journal select { max-width:100%; }
+.ws-debug .ws-journal pre { max-height:42vh; overflow:auto; white-space:pre-wrap; }
+.ws-debug .ws-journal [role=alert] { color:var(--dbg-danger); }

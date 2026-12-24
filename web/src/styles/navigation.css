@@ -1,0 +1,51 @@
+/* Opening Back-to-Title Button & Save Card Delete Button */
+.vn-open-back-btn {
+  align-self: flex-start;
+  margin-bottom: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.vn-open-back-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+
+.vn-save-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vn-save-delete-btn {
+  position: relative;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.vn-save-delete-btn:hover:not(:disabled) {
+  border-color: #d9534f;
+  color: #d9534f;
+}
+
+.vn-save-delete-btn.is-confirm {
+  border-color: #d9534f;
+  background: #d9534f;
+  color: #ffffff;
+  font-weight: 600;
+}

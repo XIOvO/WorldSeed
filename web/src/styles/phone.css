@@ -1,0 +1,1086 @@
+/* --------------------------------------------------------------------------
+   CAMPUS SMARTPHONE (Unobtrusive Right-Sliding Pocket Shell + LINE Chat)
+   -------------------------------------------------------------------------- */
+.vn-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vn-phone-btn {
+  position: relative;
+}
+
+.vn-phone-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-strong);
+}
+
+.vn-phone-toast {
+  position: absolute;
+  top: 72px;
+  right: 22px;
+  z-index: 22;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  max-width: min(320px, calc(100vw - 44px));
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-strong);
+  color: var(--ink);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 28px var(--shadow-soft);
+  text-align: left;
+  cursor: pointer;
+  animation: vn-phone-toast-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes vn-phone-toast-in {
+  from { opacity: 0; transform: translate3d(16px, -6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.vn-phone-toast-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.vn-phone-toast-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vn-phone-toast-title {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.vn-phone-toast-text {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vn-phone-dock {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  bottom: 22px;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  animation: vn-phone-slide 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes vn-phone-slide {
+  from { opacity: 0; transform: translate3d(28px, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.vn-phone-shell {
+  position: relative;
+  pointer-events: auto;
+  width: clamp(322px, 26vw, 372px);
+  max-width: calc(100vw - 32px);
+  height: min(680px, calc(100dvh - 44px));
+  border-radius: 32px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-strong);
+  backdrop-filter: blur(22px) saturate(1.08);
+  box-shadow: 0 22px 54px var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.vn-phone-wallpaper-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  pointer-events: none;
+}
+
+.vn-phone-wallpaper-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(14, 18, 26, 0.18) 0%, rgba(14, 18, 26, 0.04) 45%, rgba(14, 18, 26, 0.26) 100%);
+}
+
+.vn-phone-shell > *:not(.vn-phone-wallpaper-bg):not(.vn-phone-wallpaper-scrim) {
+  position: relative;
+  z-index: 1;
+}
+
+.vn-root[data-theme="cloud"] .vn-phone-shell {
+  background: rgba(252, 254, 255, 0.94);
+  box-shadow: 0 20px 52px rgba(34, 56, 82, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.vn-root[data-theme="tea"] .vn-phone-shell {
+  background: rgba(22, 24, 30, 0.94);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.vn-phone-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 18px 6px;
+  color: var(--ink-muted);
+}
+
+.vn-phone-clock {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.vn-phone-speaker {
+  width: 44px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border-strong);
+  opacity: 0.6;
+}
+
+.vn-phone-status-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vn-phone-close {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.vn-phone-close:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.vn-phone-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 12px;
+  border-bottom: 1px solid var(--border-faint);
+}
+
+.vn-phone-back {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: 22px;
+  line-height: 1;
+  padding: 0 6px 2px 0;
+  cursor: pointer;
+}
+
+.vn-phone-title-group {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.vn-phone-app-title {
+  font-family: var(--font-serif);
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vn-phone-app-sub {
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.vn-phone-mini-btn {
+  appearance: none;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.vn-phone-mini-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.vn-phone-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  min-height: 0;
+}
+
+.vn-phone-empty {
+  padding: 44px 16px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--ink-muted);
+}
+
+.vn-phone-empty.is-compact {
+  padding: 16px 8px;
+}
+
+.vn-phone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vn-phone-row {
+  appearance: none;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 10px 10px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.vn-phone-row:hover:not(.is-static) {
+  background: var(--surface-hover);
+}
+
+.vn-phone-row.is-static {
+  cursor: default;
+}
+
+.vn-phone-avatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--accent-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vn-phone-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+  transform: scale(1.6);
+  transform-origin: center 16%;
+}
+
+.vn-phone-avatar.is-initial {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.vn-phone-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vn-phone-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vn-phone-row-name {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.vn-phone-row-time {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.vn-phone-row-sub {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vn-phone-row-cta {
+  font-size: 12px;
+  color: var(--accent-ink);
+  opacity: 0.8;
+}
+
+.vn-phone-unread {
+  flex-shrink: 0;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-on);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vn-phone-section {
+  margin: 14px 4px 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: var(--ink-faint);
+}
+
+/* LINE-style soft chat bubbles */
+.vn-phone-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 6px;
+}
+
+.vn-msg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.vn-msg-row.is-mine {
+  justify-content: flex-end;
+}
+
+.vn-msg-row .vn-phone-avatar {
+  width: 32px;
+  height: 32px;
+  margin-top: 2px;
+}
+
+.vn-msg-col {
+  max-width: 82%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vn-msg-sender {
+  font-size: 11px;
+  color: var(--ink-faint);
+  padding-left: 4px;
+}
+
+.vn-msg-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.vn-msg-bubble {
+  padding: 8px 12px;
+  border-radius: 15px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.vn-msg-row.is-other .vn-msg-bubble {
+  border-top-left-radius: 5px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+
+.vn-msg-row.is-mine .vn-msg-bubble {
+  border-top-right-radius: 5px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+}
+
+.vn-msg-meta {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--ink-faint);
+  line-height: 1.2;
+}
+
+.vn-msg-read {
+  font-family: var(--font-jp);
+  font-size: 9.5px;
+  opacity: 0.78;
+}
+
+.vn-phone-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-faint);
+}
+
+.vn-phone-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  outline: none;
+}
+
+.vn-phone-input:focus {
+  border-color: var(--accent);
+}
+
+.vn-phone-send {
+  appearance: none;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.vn-phone-send:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.vn-phone-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vn-phone-plan-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  margin-bottom: 6px;
+}
+
+.vn-phone-plan-time {
+  width: 82px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 6px;
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+}
+
+.vn-phone-plan-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+}
+
+.vn-phone-plan-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-faint);
+  background: var(--surface-soft);
+}
+
+.vn-phone-plan-badge {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.vn-phone-plan-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.vn-phone-plan-del {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.vn-phone-plan-del:hover {
+  color: var(--ink);
+}
+
+.vn-phone-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--border-faint);
+  padding: 6px 8px 4px;
+}
+
+.vn-phone-tabs.is-two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.vn-phone-tab {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 7px 4px;
+  border-radius: 10px;
+  color: var(--ink-muted);
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.vn-phone-tab.is-active {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.vn-phone-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.vn-phone-homebar-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 6px 0 9px;
+  display: flex;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.vn-phone-homebar {
+  width: 98px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border-strong);
+  opacity: 0.55;
+  transition: opacity 0.15s ease, width 0.15s ease;
+}
+
+.vn-phone-homebar-btn:hover .vn-phone-homebar {
+  opacity: 0.95;
+  width: 112px;
+}
+
+/* Home Screen: Clock Widget, App Grid, Today Pill */
+.vn-phone-home {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 20px 14px;
+  gap: 20px;
+}
+
+.vn-phone-home-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 8px;
+}
+
+.vn-phone-home-time {
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--ink);
+  text-shadow: 0 2px 14px rgba(255, 255, 255, 0.55);
+}
+
+.vn-root[data-theme="tea"] .vn-phone-home-time {
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.65);
+}
+
+.vn-phone-home-date {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+.vn-phone-app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px 10px;
+  padding: 12px 4px;
+}
+
+.vn-app-tile {
+  appearance: none;
+  border: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vn-app-tile:hover {
+  transform: translateY(-3px);
+}
+
+.vn-app-icon {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 8px 18px var(--shadow-soft);
+}
+
+.vn-app-icon.is-line {
+  background: linear-gradient(145deg, #4db389, #3b9c74);
+  color: #ffffff;
+}
+
+.vn-app-icon.is-contacts {
+  background: linear-gradient(145deg, #6d98c4, #557fa9);
+  color: #ffffff;
+}
+
+.vn-app-icon.is-calendar {
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7fb 100%);
+  color: #2f3c4b;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.vn-cal-icon-top {
+  width: 100%;
+  height: 15px;
+  background: #5d88b6;
+}
+
+.vn-cal-icon-day {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: #2f3c4b;
+}
+
+.vn-app-icon.is-wallpaper {
+  background: linear-gradient(145deg, #7c96b8, #5c7596);
+  color: #ffffff;
+}
+
+.vn-app-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-on);
+  border: 2px solid var(--surface-strong);
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vn-app-label {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.85);
+}
+
+.vn-root[data-theme="tea"] .vn-app-label {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+.vn-phone-home-card {
+  appearance: none;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.vn-phone-home-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-strong);
+}
+
+.vn-home-card-time {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.vn-home-card-text {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* LINE Emoji & Sticker Picker */
+.vn-phone-emoji-toggle {
+  appearance: none;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.vn-phone-emoji-toggle:hover,
+.vn-phone-emoji-toggle.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.vn-line-picker {
+  border-top: 1px solid var(--border-faint);
+  background: var(--surface-strong);
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vn-line-picker-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.vn-line-ptab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.vn-line-ptab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--border);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.vn-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.vn-emoji-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  font-size: 19px;
+  line-height: 1;
+  padding: 6px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.vn-emoji-btn:hover {
+  background: var(--surface-hover);
+  transform: scale(1.14);
+}
+
+.vn-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  max-height: 176px;
+  overflow-y: auto;
+}
+
+.vn-sticker-btn {
+  appearance: none;
+  border: 1px solid var(--border-faint);
+  background: var(--surface-soft);
+  border-radius: 10px;
+  padding: 6px 4px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.vn-sticker-btn:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.vn-sticker-btn img {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  object-fit: cover;
+  object-position: center 14%;
+  transform: scale(1.12);
+}
+
+.vn-sticker-btn span {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* Rendered Sticker inside LINE chat */
+.vn-sticker-card {
+  position: relative;
+  width: 118px;
+  padding: 6px 6px 24px;
+  border-radius: 16px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 18px var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+
+.vn-sticker-img {
+  width: 104px;
+  height: 98px;
+  object-fit: cover;
+  object-position: center 12%;
+  border-radius: 11px;
+}
+
+.vn-sticker-caption {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 4px;
+  text-align: center;
+  font-family: var(--font-jp);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.vn-sticker-fallback {
+  padding: 20px 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* Wallpaper Picker */
+.vn-wallpaper-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.vn-wp-card {
+  appearance: none;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.vn-wp-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.vn-wp-card.is-active {
+  border-color: var(--accent);
+}
+
+.vn-wp-thumb {
+  width: 100%;
+  aspect-ratio: 9 / 13;
+  border-radius: 8px;
+  background: linear-gradient(155deg, var(--accent-soft), var(--surface-hover));
+  background-size: cover;
+  background-position: center;
+}
+
+.vn-wp-label {
+  font-size: 12px;
+  color: var(--ink);
+  text-align: center;
+}
+
+.vn-wp-custom-note {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.vn-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+

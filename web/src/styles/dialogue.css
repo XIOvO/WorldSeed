@@ -1,0 +1,514 @@
+/* --------------------------------------------------------------------------
+   DIALOGUE — THEME A: 夏日白云 (Soft Folded Paper Card / Bubble)
+   -------------------------------------------------------------------------- */
+.vn-cloud-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(1060px, calc(100% - 48px));
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+}
+
+.vn-cloud-name-row {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  margin-left: 30px;
+  margin-bottom: -1px;
+  min-height: 46px;
+  pointer-events: none;
+}
+
+.vn-cloud-name {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 7px 26px 9px 20px;
+  border-radius: 10px 10px 0 0;
+  border: 1px solid var(--border-strong);
+  border-bottom: none;
+  background: var(--surface-head);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 -4px 16px rgba(40, 64, 92, 0.06);
+  animation: vn-name-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+/* Soft watercolor highlighter wash beneath the name baseline (no icons) */
+.vn-cloud-name::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 20px;
+  bottom: 9px;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(154, 188, 224, 0.42), rgba(154, 188, 224, 0.06));
+  pointer-events: none;
+}
+
+.vn-name-ruby {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  color: var(--ink-faint);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.vn-name-display {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.14em;
+}
+
+.vn-name-lead {
+  font-size: 1.24em;
+  letter-spacing: 0.1em;
+}
+
+.vn-name-given {
+  margin-left: 0.26em;
+}
+
+.vn-cloud-name .vn-name-display {
+  font-size: 19px;
+  color: var(--ink);
+}
+
+.vn-cloud-box-shell {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 14px 32px var(--shadow-soft));
+}
+
+.vn-cloud-backing {
+  position: absolute;
+  inset: 0;
+  transform: translate(5px, 6px);
+  background: var(--accent-light);
+  opacity: 0.32;
+  border-radius: 16px 0 16px 16px;
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+
+.vn-cloud-box {
+  position: relative;
+  min-height: 184px;
+  padding: 28px 48px 30px 36px;
+  border-radius: 16px 0 16px 16px;
+  border: 1px solid var(--border-strong);
+  background-color: color-mix(in srgb, #ffffff calc(var(--box-opacity, 0.92) * 100%), transparent);
+  backdrop-filter: blur(16px);
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.vn-cloud-box::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 140px;
+  height: 78px;
+  background-image: radial-gradient(var(--dot-color) 1.2px, transparent 1.2px);
+  background-size: 8px 8px;
+  mask-image: linear-gradient(135deg, transparent 38%, #000 100%);
+  -webkit-mask-image: linear-gradient(135deg, transparent 38%, #000 100%);
+  pointer-events: none;
+}
+
+.vn-mark {
+  position: absolute;
+  pointer-events: none;
+}
+.vn-mark-tr { top: 10px; right: 26px; }
+.vn-mark-bl { bottom: 12px; left: 16px; }
+
+.vn-cloud-caret {
+  position: absolute;
+  right: 22px;
+  bottom: 16px;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* --------------------------------------------------------------------------
+   DIALOGUE — THEME B: 雪天红茶 (Boxless Gradient-Fade + Ornate Name)
+   -------------------------------------------------------------------------- */
+.vn-tea-stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  padding: 96px 48px 36px;
+  background: linear-gradient(
+    to bottom,
+    rgba(24, 26, 32, 0) 0%,
+    rgba(24, 26, 32, calc(var(--box-opacity, 0.92) * 0.30)) 28%,
+    rgba(22, 24, 30, calc(var(--box-opacity, 0.92) * 0.78)) 60%,
+    rgba(16, 18, 23, calc(var(--box-opacity, 0.92) * 0.97)) 100%
+  );
+  cursor: pointer;
+}
+
+.vn-tea-stage::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 84px;
+  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 20px 20px;
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
+  pointer-events: none;
+}
+
+.vn-tea-inner {
+  position: relative;
+  z-index: 1;
+  width: min(1020px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.vn-tea-name-area {
+  position: relative;
+  min-height: 52px;
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 10px;
+}
+
+.vn-tea-name-lockup {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: 2px;
+  animation: vn-name-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Faint oversized editorial watermark behind the speaker's name */
+.vn-name-watermark {
+  position: absolute;
+  left: -10px;
+  bottom: -10px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 62px;
+  font-weight: 700;
+  line-height: 0.85;
+  color: var(--accent);
+  opacity: 0.09;
+  pointer-events: none;
+  user-select: none;
+}
+
+.vn-tea-name-lockup .vn-name-ruby {
+  color: var(--accent);
+  opacity: 0.52;
+  margin-bottom: 5px;
+  text-shadow: 0 1px 4px rgba(10, 10, 14, 0.7);
+}
+
+.vn-tea-name-lockup .vn-name-display {
+  font-size: 25px;
+  color: var(--ink);
+  text-shadow: 0 2px 12px rgba(10, 10, 14, 0.82);
+}
+
+/* Subtle vertical ivory gradient on serif name glyphs */
+@supports (-webkit-background-clip: text) {
+  .vn-tea-name-lockup .vn-name-display {
+    background: linear-gradient(180deg, #ffffff 0%, #f0e9df 62%, #d8cfc2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 2px 10px rgba(10, 10, 14, 0.85));
+  }
+}
+
+.vn-rule-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 20px;
+}
+
+.vn-rule-primary {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(244, 238, 229, 0.78) 0%,
+    rgba(232, 223, 210, 0.42) 18%,
+    rgba(232, 223, 210, 0.14) 58%,
+    transparent 96%
+  );
+  transform-origin: left;
+  animation: vn-rule-grow 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vn-rule-secondary {
+  display: block;
+  width: 220px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(232, 223, 210, 0.28) 0%, transparent 100%);
+  transform-origin: left;
+  animation: vn-rule-grow 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vn-tea-body {
+  position: relative;
+  min-height: 124px;
+  padding: 0 36px 20px 2px;
+}
+
+.vn-tea-caret {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  color: var(--accent);
+  opacity: 0.78;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Shared dialogue text & quiet caret */
+.vn-box-text {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--dialogue-font-size, 22px);
+  font-weight: 400;
+  line-height: 1.9;
+  letter-spacing: 0.04em;
+  color: var(--ink-body);
+  text-shadow: var(--text-shadow);
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.vn-box-hint {
+  color: var(--ink-faint);
+  font-size: calc(var(--dialogue-font-size, 22px) * 0.8);
+  font-weight: 400;
+}
+
+.vn-caret-count {
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  opacity: 0.68;
+}
+
+.vn-caret-icon {
+  display: inline-flex;
+  animation: vn-breathe 1.3s infinite ease-in-out;
+}
+
+.vn-caret-icon.is-idle {
+  animation: vn-breathe-slow 2.4s infinite ease-in-out;
+  opacity: 0.58;
+}
+
+@keyframes vn-breathe {
+  0%, 100% { transform: translateY(0); opacity: 0.92; }
+  50% { transform: translateY(3px); opacity: 0.38; }
+}
+
+@keyframes vn-breathe-slow {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 0.24; }
+}
+
+@keyframes vn-name-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes vn-rule-grow {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 0.82; }
+}
+
+@keyframes vn-fade-down {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.vn-error {
+  margin-bottom: 12px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border: 1px solid var(--danger-line);
+  font-size: 13px;
+}
+
+/* --------------------------------------------------------------------------
+   FLOATING QUOTE-LINE INPUT (Single poetic VN choice-bar — NO chatbox feel!)
+   -------------------------------------------------------------------------- */
+.vn-reply-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 282px;
+  transform: translateX(-50%);
+  width: min(760px, calc(100% - 56px));
+  z-index: 18;
+  animation: vn-reply-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes vn-reply-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.vn-quote-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 26px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* Cloud theme: airy single-line translucent paper slip like a VN choice ribbon */
+.vn-root[data-theme="cloud"] .vn-quote-bar {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.90);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 34px rgba(34, 56, 82, 0.14);
+}
+
+.vn-root[data-theme="cloud"] .vn-quote-bar:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 14px 38px rgba(52, 88, 128, 0.20);
+}
+
+/* Tea theme: borderless edge-fading ribbon with delicate top & bottom ivory hairlines */
+.vn-root[data-theme="tea"] .vn-quote-bar {
+  padding: 14px 56px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(22, 24, 30, 0.78) 10%,
+    rgba(22, 24, 30, 0.84) 50%,
+    rgba(22, 24, 30, 0.78) 90%,
+    transparent 100%
+  );
+  backdrop-filter: blur(12px);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+}
+
+.vn-root[data-theme="tea"] .vn-quote-bar::before,
+.vn-root[data-theme="tea"] .vn-quote-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(232, 223, 210, 0.36) 20%,
+    rgba(232, 223, 210, 0.42) 50%,
+    rgba(232, 223, 210, 0.36) 80%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.vn-root[data-theme="tea"] .vn-quote-bar::before { top: 0; }
+.vn-root[data-theme="tea"] .vn-quote-bar::after { bottom: 0; }
+
+.vn-quote-mark {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--accent);
+  opacity: 0.65;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.vn-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-align: center;
+  padding: 2px 4px;
+}
+
+.vn-input::placeholder {
+  color: var(--ink-faint);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  letter-spacing: 0.14em;
+}
+
+.vn-send-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: var(--accent-ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.78;
+  transition: opacity 0.16s ease, transform 0.14s ease;
+}
+
+.vn-send-btn:hover:not(:disabled) {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+.vn-send-btn:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+

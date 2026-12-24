@@ -1,0 +1,319 @@
+/* --------------------------------------------------------------------------
+   SAVE / LOAD (Worldline Bookmarks & Postcard Subgrid)
+   -------------------------------------------------------------------------- */
+.vn-saves-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.vn-save-quick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.vn-save-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.vn-save-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.vn-save-submit {
+  appearance: none;
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-strong);
+  color: var(--accent-ink);
+  font-family: var(--font-serif);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.vn-save-submit:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.vn-save-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vn-worldline-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-faint);
+}
+
+.vn-worldline-tab {
+  position: relative;
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.vn-worldline-tab:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.vn-worldline-tab.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.vn-worldline-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.vn-worldline-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.vn-worldline-meta {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+}
+
+.vn-saves-empty {
+  padding: 36px 0;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.vn-save-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.vn-save-card {
+  position: relative;
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.vn-save-card.is-current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-mid);
+}
+
+.vn-save-card:has(.vn-save-action:hover) {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px var(--shadow-soft);
+}
+
+.vn-save-card:has(.vn-save-action:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.vn-save-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--surface-hover);
+}
+
+.vn-save-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.vn-save-card:has(.vn-save-action:hover) .vn-save-img {
+  transform: scale(1.04);
+}
+
+.vn-save-img-fallback {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, var(--surface-hover), var(--surface-soft));
+}
+
+.vn-save-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  background: var(--surface-strong);
+  color: var(--accent-ink);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+}
+
+.vn-save-card.is-current .vn-save-badge {
+  background: var(--accent);
+  color: var(--accent-on);
+  border-color: transparent;
+}
+
+.vn-save-stamp {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  background: rgba(18, 22, 28, 0.72);
+  color: #f2f4f8;
+}
+
+.vn-save-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 4px;
+}
+
+.vn-save-title {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.vn-save-action {
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vn-save-action:focus-visible {
+  outline: none;
+}
+
+.vn-save-action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.vn-save-loc {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.vn-save-excerpt {
+  margin: 0;
+  padding: 2px 14px 10px;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--ink-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.vn-save-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px 11px;
+  border-top: 1px solid var(--border-faint);
+  font-size: var(--fs-xs);
+}
+
+/* Global fluid typography overrides for HUD, System Menu, Settings & Dialogue */
+.vn-status-bar,
+.vn-loc-btn {
+  font-size: var(--fs-sm);
+}
+
+.vn-sys-heading {
+  font-size: var(--fs-xl);
+}
+
+.vn-sys-link {
+  font-size: var(--fs-lg);
+}
+
+.vn-sys-pane-title {
+  font-size: var(--fs-md);
+}
+
+.vn-setting-label,
+.vn-seg-btn,
+.vn-toggle-row,
+.vn-popover-item {
+  font-size: var(--fs-sm);
+}
+
+.vn-box-text {
+  font-size: clamp(
+    calc(var(--dialogue-font-size, 22px) * 0.9),
+    calc(var(--dialogue-font-size, 22px) * 0.82 + 0.36vw),
+    calc(var(--dialogue-font-size, 22px) * 1.18)
+  );
+}
+
+.vn-quote-input {
+  font-size: var(--fs-md);
+}
+

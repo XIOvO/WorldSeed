@@ -1,0 +1,88 @@
+/* --------------------------------------------------------------------------
+   CENTER SYSTEM MENU (Summoned by Esc even when HUD is completely hidden)
+   -------------------------------------------------------------------------- */
+.vn-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--backdrop);
+  backdrop-filter: blur(8px);
+  animation: vn-fade-in 0.2s ease;
+}
+
+@keyframes vn-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.vn-sys-menu {
+  position: relative;
+  width: min(300px, 100%);
+  padding: 22px 18px 18px;
+  border-radius: 16px;
+  background-color: var(--surface-strong);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 60px var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: vn-fade-down 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vn-sys-head {
+  text-align: center;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-faint);
+}
+
+.vn-sys-loc {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
+
+.vn-sys-time {
+  margin-top: 4px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.vn-sys-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.vn-sys-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--accent-ink);
+}
+
+.vn-sys-btn-primary {
+  margin-top: 4px;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
