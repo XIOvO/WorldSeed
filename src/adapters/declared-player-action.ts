@@ -5,7 +5,7 @@ import type {AtomicGroupPort} from "../sdk/services/atomic-group.ts";
 import type {TurnCommitPort} from "../sdk/services/turn.ts";
 import {PLAYER_ACTION_INTERPRETER_V2,PLAYER_CAPABILITY_CATALOG_V1,validateDeclaredAction,type PlayerActionInterpreterV2,type PlayerCapabilityCatalogV1,type DeclaredPlayerAction,type DeclaredInterpretation,type PlayerActionPlan,type PlayerCapabilityV1,type ActionPlanStep,type CapabilityInput} from "../sdk/services/player-capability.ts";
 import {planActivityDuration} from "./activity-clock.ts";
-interface Host extends AtomicGroupPort,TurnCommitPort{history():Event[];service<T>(name:string):T|undefined;execute(c:Command):Receipt;}
+interface Host extends AtomicGroupPort,TurnCommitPort{latestSequence(): number;service<T>(name:string):T|undefined;execute(c:Command):Receipt;}
 type Preview={id:string;action:DeclaredPlayerAction;speech:string|null;input:string};
 type Pending={preview:Preview;revision:number;expires:number};
 type Interpretation=Exclude<DeclaredInterpretation,{kind:"candidate"}>|{kind:"confirmation";preview:Preview};
@@ -22,7 +22,7 @@ export function createDeclaredActionSession(host:Host, activate?: ActivateActors
   const catalog=host.service<PlayerCapabilityCatalogV1>(PLAYER_CAPABILITY_CATALOG_V1),interpreter=host.service<PlayerActionInterpreterV2>(PLAYER_ACTION_INTERPRETER_V2);if(!catalog||!interpreter)throw Error("player_capability_dependencies_missing");
   if(activeHosts.has(host))throw Error("player_action_session_exists");activeHosts.add(host);
   let pending:Pending|undefined,active:AbortController|undefined,generation=0,closed=false;
-  const revision=()=>host.history().at(-1)?.sequence??0;
+  const revision=()=>host.latestSequence();
   const invalidate=()=>{pending=undefined;active?.abort();generation++;};
   function begin(signal?:AbortSignal){if(closed)throw Error("player_action_session_closed");invalidate();const c=new AbortController();active=c;return {seq:generation,signal:AbortSignal.any([c.signal,AbortSignal.timeout(60_000),...(signal?[signal]:[])])};}
   const fence=(rev:number,r:ReturnType<typeof begin>)=>{if(closed||r.seq!==generation||r.signal.aborted||revision()!==rev)throw Error("player_action_stale");};

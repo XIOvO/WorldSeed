@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { object, type WorldProfile } from "../../sdk/index.ts";
 import type { Actor, Entry } from "../../plugins/character-cif/index.ts";
-import type { Cif04Profile } from "../../plugins/character-cif/profile04.ts";
+import type { Cif04Profile } from "../../plugins/character-cif/public.ts";
 import { publishCifCatalog, withCifCatalog } from "../cif-catalog.ts";
 import { previewKnowledge } from "./preview.ts";
 

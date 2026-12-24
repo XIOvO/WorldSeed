@@ -12,6 +12,7 @@ export type PhoneMessage = {
 };
 export type Appointment = {
   id: number; date: string; time: string; title: string; messageId: number | null; dismissed: boolean;
+  actor?: string; place?: string;
 };
 export type Conversation = {
   id: number; title: string; members: string[]; unread: number; latest: PhoneMessage | null;

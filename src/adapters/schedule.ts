@@ -22,8 +22,8 @@ export function runSchedule(host: ScheduleHost, signal: AbortSignal) {
       if (next.kind === "notice") host.execute({ id, type: "schedule.consume", payload });
       else {
         const request = host.prepareGroup({ id, steps: [
-          { mode: "sync", type: "move.npc-boundary", payload: { kind: next.kind, trip: { ...next.trip } } },
           { mode: "sync", type: "schedule.consume", payload },
+          { mode: "sync", type: "move.npc-boundary", payload: { kind: next.kind, trip: { ...next.trip } } },
         ] }, signal);
         if (request.kind === "committed") throw Error("schedule_cursor_inconsistent");
         try { host.executeGroup(request.ticket, [null, null]); }
@@ -34,3 +34,4 @@ export function runSchedule(host: ScheduleHost, signal: AbortSignal) {
     return { processed, pending: schedule.nextDue() !== null, failure: false };
   } catch { return { processed, pending: true, failure: true }; }
 }
+

@@ -2,7 +2,7 @@ import type { WorldProfile } from "../sdk/index.ts";
 import { DAILY_GENERATOR_V2, DAILY_MEMORY_V2 } from "../sdk/services/daily-memory.ts";
 import { DAILY_GENERATOR_V3, DAILY_MEMORY_V3 } from "../sdk/services/event-consumers.ts";
 import type { PiBinding } from "../plugins/decision-pi/index.ts";
-import { attributedSummary, type SummaryGrant } from "../plugins/decision-pi/summary.ts";
+import { attributedSummary, type SummaryGrant } from "../plugins/decision-pi/public.ts";
 
 export interface SummaryModel {
   binding: PiBinding;

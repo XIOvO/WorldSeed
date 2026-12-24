@@ -9,7 +9,9 @@ const bounded = (v: unknown, lo: number, hi: number): number => {
   if (typeof v !== "number" || !Number.isInteger(v) || v < lo || v > hi) throw Error("retrieval_config_invalid");
   return v;
 };
-export function memoryRetrieval(sourceNames: readonly string[],events=false): PluginModule {
+type Expand = (docs:readonly RecallDocument[], scores:ReadonlyMap<string,number>) =>
+  readonly {id:string; relevance:number}[];
+export function memoryRetrieval(sourceNames: readonly string[],events=false,expand?:Expand): PluginModule {
   const names = [...sourceNames];
   return { id: "memory-retrieval", version: events?"2.0.0":"1.0.0", inject: [events?DAILY_MEMORY_V3:DAILY_MEMORY_V2, DAY_CLOCK_V1, events?PENDING_MEMORY_V2:PENDING_MEMORY_V1, ...names], provides: [RETRIEVAL_V1], apply(ctx, config) {
     const settings = object(config);
@@ -69,6 +71,16 @@ export function memoryRetrieval(sourceNames: readonly string[],events=false): Pl
       // Reserve a small recent evidence lane; it is not a semantic match.
       if (q.day === undefined || q.day === today) for (const d of fallback) add({ document: d, relevance: matches.get(d.id) ?? 0, activation: score(d, matches.get(d.id) ?? 0), reason: "recent-evidence" });
       for (const a of ranked) add(a);
+      // Only fill remaining capacity after direct matches and recent evidence.
+      if (expand && !q.overview && selected.length && selected.length<max && left>0) {
+        const seeds = new Map(selected.map(a=>[a.document.id,a.relevance]));
+        for (const hit of expand(docs,seeds)) {
+          const d=byId.get(hit.id);
+          if (d?.kind!=="entry" || !Number.isFinite(hit.relevance) ||
+              hit.relevance<0 || hit.relevance>1) throw Error("recall_candidate_invalid");
+          if (hit.relevance>=0.12) add({document:d,relevance:hit.relevance,activation:score(d,hit.relevance),reason:"matched"});
+        }
+      }
       return selected.sort((a, b) => b.activation - a.activation || order(a.document.id, b.document.id));
     } };
     ctx.provide(RETRIEVAL_V1, service);

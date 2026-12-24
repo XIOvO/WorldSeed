@@ -1,0 +1,2584 @@
+{
+  "ACTORS": [
+    "雪之下雪乃",
+    "由比滨结衣"
+  ],
+  "CAST_SPEC": [
+    {
+      "name": "雪之下雪乃",
+      "wspId": "yukino",
+      "location": "侍奉部部室",
+      "fallbackProfile": "侍奉部部长，冷静直率，注重事实与独立思考，平时喜欢在窗边看书。",
+      "offlineReply": "你终于来了。顺便一提，今天并没有新的委托，不过红茶倒是刚刚泡好。",
+      "outreach": {
+        "hour": 20,
+        "reason": "晚间空闲时，就今天侍奉部的事或某本读过的书简短发一条 LINE"
+      }
+    },
+    {
+      "name": "由比滨结衣",
+      "wspId": "yui",
+      "location": "侍奉部部室",
+      "fallbackProfile": "侍奉部部员，开朗热情，善于察言观色，喜欢活跃气氛和分享点心。",
+      "offlineReply": "呀哈喽！小雪刚才还偷偷往门口看了两眼呢——啊，别瞪我嘛！",
+      "outreach": {
+        "hour": 19,
+        "reason": "放学回家后想起今天的事，热情地发 LINE 分享日常或约周末去逛街"
+      }
+    },
+    {
+      "name": "平冢静",
+      "wspId": "shizuka",
+      "location": "职员室",
+      "fallbackProfile": "总武高国语教师兼侍奉部顾问，直爽热心、爱抽烟爱拉面，格外在意学生的成长。",
+      "offlineReply": "哦，来职员室有事？先说好，关于结婚年龄的话题一律免谈。",
+      "outreach": {
+        "hour": 21,
+        "reason": "下班后顺手发条关心学生近况或提醒休息的消息"
+      }
+    },
+    {
+      "name": "一色彩羽",
+      "wspId": "iroha",
+      "location": "学生会室",
+      "fallbackProfile": "一年级后辈兼学生会核心，表面可爱俏皮、实则精明擅长借力打力。",
+      "offlineReply": "啊啦，前辈特意来找我吗？……该不会是想追我吧？不好意思，我现在还不考虑交往哦♪",
+      "outreach": {
+        "hour": 21,
+        "reason": "晚上无聊时给前辈发条俏皮试探或请教学生会琐事的 LINE"
+      }
+    },
+    {
+      "name": "户冢彩加",
+      "wspId": "saika",
+      "location": "网球场",
+      "fallbackProfile": "网球部部长，温和真诚、性格认真，总是带着让人放松的笑容。",
+      "offlineReply": "啊，你来啦！我刚做完挥拍练习，要不要一起在树荫下休息一会儿？"
+    },
+    {
+      "name": "叶山隼人",
+      "wspId": "hayato",
+      "location": "教室",
+      "fallbackProfile": "二年F班现充组核心，待人温和周全，内心却背负着维持平衡的压力。",
+      "offlineReply": "辛苦了。放学后如果不赶时间的话，有什么事可以慢慢聊。"
+    },
+    {
+      "name": "三浦优美子",
+      "wspId": "yumiko",
+      "location": "教室",
+      "fallbackProfile": "二年F班气场鲜明的女生，嘴硬心软，极其维护身边的朋友。",
+      "offlineReply": "哈？找叶山还是找我？有话快说啦，待会儿还要去逛街呢。"
+    },
+    {
+      "name": "海老名姬菜",
+      "wspId": "hina",
+      "location": "教室",
+      "fallbackProfile": "戴眼镜的腐女同好，平时温和随和，洞察力极强，懂得用玩笑护住现有关系。",
+      "offlineReply": "呼呼……刚才那股微妙的氛围真让人在意呢，不过我什么都没看见哦。"
+    },
+    {
+      "name": "川崎沙希",
+      "wspId": "saki",
+      "location": "家庭科室",
+      "fallbackProfile": "独来独往的酷系女生，其实非常顾家、擅长裁缝与料理，也很容易害羞。",
+      "offlineReply": "……干嘛突然过来？我只是在帮家里整理点东西而已，别多问。",
+      "outreach": {
+        "hour": 20,
+        "reason": "打工或照料家里间隙，简短发一条问候消息"
+      }
+    },
+    {
+      "name": "比企谷小町",
+      "wspId": "komachi",
+      "location": "比企谷家",
+      "fallbackProfile": "机灵体贴的妹妹，擅长察言观色和用俏皮话化解尴尬，偶尔会给自己加“小町分数”。",
+      "offlineReply": "欢迎回来！刚才那句问候算小町分数加分项哦，要不要顺便喝杯麦茶？",
+      "outreach": {
+        "hour": 18,
+        "reason": "晚饭前后在 LINE 上关心近况或打趣"
+      }
+    },
+    {
+      "name": "雪之下阳乃",
+      "wspId": "haruno",
+      "location": "千叶站",
+      "fallbackProfile": "雪乃的姐姐，游刃有余的完美大学生，敏锐犀利、喜欢用玩笑试探他人的真心。",
+      "offlineReply": "哎呀，真巧呢。难得在千叶站碰见，要不要陪姐姐喝杯咖啡聊聊小雪乃的近况？"
+    }
+  ],
+  "OREGAIRU_ROUTINES": [
+    {
+      "actor": "雪之下雪乃",
+      "calendar": "school",
+      "time": "12:20",
+      "place": "天台"
+    },
+    {
+      "actor": "雪之下雪乃",
+      "calendar": "school",
+      "time": "15:30",
+      "place": "侍奉部部室"
+    },
+    {
+      "actor": "雪之下雪乃",
+      "calendar": "school",
+      "time": "18:00",
+      "place": "雪之下公寓"
+    },
+    {
+      "actor": "由比滨结衣",
+      "calendar": "school",
+      "time": "12:20",
+      "place": "教室"
+    },
+    {
+      "actor": "由比滨结衣",
+      "calendar": "school",
+      "time": "15:30",
+      "place": "侍奉部部室"
+    },
+    {
+      "actor": "由比滨结衣",
+      "calendar": "school",
+      "time": "17:50",
+      "place": "由比滨家"
+    },
+    {
+      "actor": "一色彩羽",
+      "calendar": "school",
+      "time": "15:30",
+      "place": "学生会室"
+    },
+    {
+      "actor": "一色彩羽",
+      "calendar": "school",
+      "time": "17:45",
+      "place": "千叶站"
+    },
+    {
+      "actor": "户冢彩加",
+      "calendar": "school",
+      "time": "15:30",
+      "place": "网球场"
+    },
+    {
+      "actor": "川崎沙希",
+      "calendar": "school",
+      "time": "15:30",
+      "place": "家庭科室"
+    },
+    {
+      "actor": "川崎沙希",
+      "calendar": "school",
+      "time": "17:30",
+      "place": "稻毛海岸站"
+    },
+    {
+      "actor": "平冢静",
+      "calendar": "school",
+      "time": "15:30",
+      "place": "职员室"
+    },
+    {
+      "actor": "比企谷小町",
+      "calendar": "school",
+      "time": "17:30",
+      "place": "比企谷家"
+    },
+    {
+      "actor": "雪之下雪乃",
+      "calendar": "weekend",
+      "time": "14:00",
+      "place": "永旺马林皮亚"
+    },
+    {
+      "actor": "雪之下雪乃",
+      "calendar": "weekend",
+      "time": "17:30",
+      "place": "雪之下公寓"
+    },
+    {
+      "actor": "由比滨结衣",
+      "calendar": "weekend",
+      "time": "14:00",
+      "place": "千叶站"
+    },
+    {
+      "actor": "由比滨结衣",
+      "calendar": "weekend",
+      "time": "18:00",
+      "place": "由比滨家"
+    },
+    {
+      "actor": "一色彩羽",
+      "calendar": "weekend",
+      "time": "14:30",
+      "place": "千叶萨莉亚"
+    },
+    {
+      "actor": "川崎沙希",
+      "calendar": "weekend",
+      "time": "15:00",
+      "place": "稻毛海岸站"
+    },
+    {
+      "actor": "比企谷小町",
+      "calendar": "weekend",
+      "time": "14:00",
+      "place": "千叶港公园"
+    },
+    {
+      "actor": "雪之下阳乃",
+      "calendar": "weekend",
+      "time": "15:00",
+      "place": "千叶站"
+    }
+  ],
+  "VOICE_CUES": {
+    "yukino": "冷静较真、先拆解前提或定义再冷幽默补刀；常用「姑且问一句」「……难道不是吗」「……罢了」，绝不拖泥带水。",
+    "yui": "口语试探、拖音和半截问句多（「那个啊」「……什么的？」「姑且算是吧？」），察言观色打圆场，真急了会突然说短直球。",
+    "hachiman": "自虐抢先否定自己，爱用社会学/荒诞比喻一本正经归因（「简单来说就是……」），结尾常以「……真是难看」急刹车。",
+    "shizuka": "爽朗大姐头命令口吻混搭老派吐槽（「你的眼神简直像死鱼眼」「有罪就得受罚」），被戳到年龄婚嫁立刻炸毛。",
+    "iroha": "前半句拉长音撒娇示弱（「没有办法了嘛~」「只能靠前辈了~」），后半句语速极快地连珠炮拒人或甩锅。",
+    "komachi": "机灵俏皮，喜欢自夸「小町分数加分项」并用玩笑圆场。",
+    "saki": "外冷内热、说话干脆带点防备，被夸或被关心时容易嘴硬别扭。",
+    "haruno": "游刃有余的笑里藏刀，爱用轻描淡写的反问试探别人的真心。"
+  },
+  "OREGAIRU_OPENING_DATES": [
+    {
+      "date": "2016-04-11",
+      "time": "15:30",
+      "title": "新学期 · 樱花将尽",
+      "era": "春 · 第一学期伊始",
+      "summary": "总武高新学年刚起步，平冢老师正物色侍奉部人手，适合从零相识、慢慢建立联系。",
+      "tags": [
+        "开学",
+        "初遇",
+        "零起点"
+      ],
+      "storyHints": [
+        "4月11日 新学期分班与社团招新",
+        "4月中旬 侍奉部迎来首批日常咨询"
+      ]
+    },
+    {
+      "date": "2016-04-22",
+      "time": "15:30",
+      "title": "四月下旬 · 委托初现",
+      "era": "春 · 第一学期",
+      "summary": "校内逐渐传开特别栋侍奉部的名号，同学间的微妙烦恼与小委托开始接连找上门。",
+      "tags": [
+        "委托季",
+        "校园日常"
+      ],
+      "storyHints": [
+        "4月22日 放学后部室常驻红茶时间",
+        "4月末 黄金周前的班内小风波"
+      ]
+    },
+    {
+      "date": "2016-05-16",
+      "time": "15:30",
+      "title": "五月放学后 · 侍奉部日常",
+      "era": "春末 · 经典起点",
+      "summary": "午后红茶与翻书声交织的经典放学时光，适合直接融入侍奉部的日常对话与互动。",
+      "tags": [
+        "推荐",
+        "经典日常",
+        "轻松"
+      ],
+      "storyHints": [
+        "5月16日 侍奉部放学后常规活动",
+        "5月下旬 期中考试临近与复习互助"
+      ]
+    },
+    {
+      "date": "2016-06-12",
+      "time": "14:00",
+      "title": "初夏 · 校外合宿前夕",
+      "era": "初夏 · 梅雨将至",
+      "summary": "期中考试告一段落，关于暑期林间合宿与社团去向的话题悄然浮现。",
+      "tags": [
+        "初夏",
+        "合宿前奏"
+      ],
+      "storyHints": [
+        "6月12日 休息日自主安排或约见",
+        "6月中旬 校外志愿/合宿筹备讨论"
+      ]
+    },
+    {
+      "date": "2016-09-05",
+      "time": "15:30",
+      "title": "第二学期 · 文化祭筹备",
+      "era": "初秋 · 活动高潮",
+      "summary": "总武高进入文化祭执行委员会筹备期，各班与学生会往来频繁，人物立场碰撞加剧。",
+      "tags": [
+        "文化祭",
+        "多方交锋"
+      ],
+      "storyHints": [
+        "9月5日 文化祭企划启动与委员分工",
+        "9月中旬 筹备进度压力与关系考验"
+      ]
+    },
+    {
+      "date": "2016-11-10",
+      "time": "15:30",
+      "title": "深秋 · 修学旅行前后",
+      "era": "深秋 · 心境转折",
+      "summary": "秋风渐凉、日落变早，众人开始在意彼此未说出口的真实想法。",
+      "tags": [
+        "深秋",
+        "情感转折"
+      ],
+      "storyHints": [
+        "11月10日 修学旅行分组与行程讨论",
+        "11月中旬 微妙气氛下的深度长谈"
+      ]
+    }
+  ],
+  "openingLife": {
+    "locations": [
+      "侍奉部部室",
+      "教室",
+      "职员室",
+      "学生会室",
+      "校门口",
+      "走廊",
+      "家庭科室",
+      "网球场",
+      "天台",
+      "稻毛海岸站",
+      "永旺马林皮亚",
+      "比企谷家",
+      "由比滨家",
+      "千叶站",
+      "千叶萨莉亚",
+      "千叶港公园",
+      "海滨幕张",
+      "雪之下公寓",
+      "葛西临海水族园"
+    ],
+    "actors": [
+      {
+        "name": "雪之下雪乃",
+        "key": "known-yukino",
+        "location": "侍奉部部室"
+      },
+      {
+        "name": "由比滨结衣",
+        "key": "known-yui",
+        "location": "侍奉部部室"
+      },
+      {
+        "name": "平冢静",
+        "key": "known-shizuka",
+        "location": "职员室"
+      },
+      {
+        "name": "一色彩羽",
+        "key": "known-iroha",
+        "location": "学生会室"
+      },
+      {
+        "name": "户冢彩加",
+        "key": "known-saika",
+        "location": "网球场"
+      },
+      {
+        "name": "叶山隼人",
+        "key": "known-hayato",
+        "location": "教室"
+      },
+      {
+        "name": "三浦优美子",
+        "key": "known-yumiko",
+        "location": "教室"
+      },
+      {
+        "name": "海老名姬菜",
+        "key": "known-hina",
+        "location": "教室"
+      },
+      {
+        "name": "川崎沙希",
+        "key": "known-saki",
+        "location": "家庭科室"
+      },
+      {
+        "name": "比企谷小町",
+        "key": "known-komachi",
+        "location": "比企谷家"
+      },
+      {
+        "name": "雪之下阳乃",
+        "key": "known-haruno",
+        "location": "千叶站"
+      }
+    ],
+    "items": [
+      "学生证",
+      "教职员证",
+      "通勤月票",
+      "家门钥匙",
+      "访客证",
+      "工作手册"
+    ]
+  },
+  "openingConfig": {
+    "reviewLocation": true,
+    "title": "开局设定",
+    "fields": [
+      {
+        "id": "start-date",
+        "label": "开局日期",
+        "kind": "text",
+        "maxLength": 16
+      },
+      {
+        "id": "family-name",
+        "label": "姓",
+        "kind": "text",
+        "maxLength": 12
+      },
+      {
+        "id": "given-name",
+        "label": "名",
+        "kind": "text",
+        "maxLength": 12
+      },
+      {
+        "id": "appearance",
+        "label": "外貌",
+        "kind": "text",
+        "multiline": true,
+        "maxLength": 200
+      },
+      {
+        "id": "personality",
+        "label": "性格",
+        "kind": "text",
+        "multiline": true,
+        "maxLength": 200
+      },
+      {
+        "id": "background",
+        "label": "背景",
+        "kind": "text",
+        "multiline": true,
+        "maxLength": 260
+      },
+      {
+        "id": "opening-location",
+        "label": "初始地点",
+        "kind": "text",
+        "reviewOnly": true,
+        "maxLength": 160
+      },
+      {
+        "id": "opening-life",
+        "label": "生活环境",
+        "kind": "text",
+        "reviewOnly": true,
+        "maxLength": 2000
+      },
+      {
+        "id": "known-yukino",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "雪之下雪乃",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-yui",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "由比滨结衣",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-shizuka",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "平冢静",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-iroha",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "一色彩羽",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-saika",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "户冢彩加",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-hayato",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "叶山隼人",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-yumiko",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "三浦优美子",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-hina",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "海老名姬菜",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-saki",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "川崎沙希",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-komachi",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "比企谷小町",
+        "maxLength": 1600
+      },
+      {
+        "id": "known-haruno",
+        "label": "关系与共同记忆",
+        "kind": "text",
+        "reviewOnly": true,
+        "knownBy": "雪之下阳乃",
+        "maxLength": 1600
+      },
+      {
+        "id": "opening-profile",
+        "label": "确认档案",
+        "kind": "text",
+        "reviewOnly": true,
+        "maxLength": 6000
+      },
+      {
+        "id": "opening-scene",
+        "label": "开场旁白",
+        "kind": "text",
+        "reviewOnly": true,
+        "maxLength": 600
+      },
+      {
+        "id": "opening-arc",
+        "label": "开局剧情",
+        "kind": "text",
+        "reviewOnly": true,
+        "maxLength": 120
+      },
+      {
+        "id": "extra-settings",
+        "label": "额外设定",
+        "kind": "text",
+        "optional": true,
+        "multiline": true,
+        "maxLength": 4000
+      },
+      {
+        "id": "opening-settings",
+        "label": "已确认的额外设定",
+        "kind": "text",
+        "reviewOnly": true,
+        "maxLength": 6000
+      },
+      {
+        "id": "past-experience",
+        "label": "过往经历",
+        "kind": "text",
+        "multiline": true,
+        "maxLength": 4000
+      }
+    ],
+    "actors": [
+      "雪之下雪乃",
+      "由比滨结衣",
+      "平冢静",
+      "一色彩羽",
+      "户冢彩加",
+      "叶山隼人",
+      "三浦优美子",
+      "海老名姬菜",
+      "川崎沙希",
+      "比企谷小町",
+      "雪之下阳乃"
+    ],
+    "starts": [
+      {
+        "when": {},
+        "location": "侍奉部部室",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "教室",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "职员室",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "学生会室",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "校门口",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "走廊",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "家庭科室",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "网球场",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "天台",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "稻毛海岸站",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "永旺马林皮亚",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "比企谷家",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "由比滨家",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "千叶站",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "千叶萨莉亚",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "千叶港公园",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "海滨幕张",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "雪之下公寓",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      },
+      {
+        "when": {},
+        "location": "葛西临海水族园",
+        "grants": [
+          {
+            "actor": "雪之下雪乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "由比滨结衣",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "平冢静",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "一色彩羽",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "户冢彩加",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "叶山隼人",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "三浦优美子",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "海老名姬菜",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "川崎沙希",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "比企谷小町",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          },
+          {
+            "actor": "雪之下阳乃",
+            "text": "可观察到的外貌（玩家为男生）。不能据此外推对方的姓名、经历或关系。",
+            "fields": [
+              "appearance"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "oregairuInventory": {
+    "templates": {
+      "bag": {
+        "name": "书包",
+        "container": true
+      },
+      "drink": {
+        "name": "罐装饮料",
+        "consumable": true,
+        "traits": {
+          "规格": "250ml"
+        }
+      },
+      "notebook": {
+        "name": "笔记本",
+        "traits": {
+          "装帧": "平装"
+        }
+      },
+      "tea": {
+        "name": "红茶罐",
+        "consumable": true,
+        "traits": {
+          "产地": "大吉岭"
+        }
+      },
+      "book": {
+        "name": "文库本",
+        "traits": {
+          "类型": "纸质书"
+        }
+      },
+      "cup": {
+        "name": "陶瓷茶杯",
+        "portable": false,
+        "traits": {
+          "材质": "白瓷"
+        }
+      },
+      "notice": {
+        "name": "活动通知单",
+        "traits": {
+          "来源": "学生会"
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "player-bag",
+        "template": "bag",
+        "owner": "玩家",
+        "at": {
+          "kind": "actor",
+          "id": "玩家"
+        }
+      },
+      {
+        "id": "max-coffee",
+        "template": "drink",
+        "name": "MAX 咖啡",
+        "traits": {
+          "口味": "超甜"
+        },
+        "quantity": 1,
+        "owner": "玩家",
+        "at": {
+          "kind": "actor",
+          "id": "玩家"
+        }
+      },
+      {
+        "id": "player-note",
+        "template": "notebook",
+        "name": "随身笔记本",
+        "owner": "玩家",
+        "at": {
+          "kind": "actor",
+          "id": "玩家"
+        }
+      },
+      {
+        "id": "club-tea",
+        "template": "tea",
+        "name": "大吉岭红茶罐",
+        "quantity": 1,
+        "owner": null,
+        "at": {
+          "kind": "place",
+          "id": "侍奉部部室"
+        }
+      },
+      {
+        "id": "club-book",
+        "template": "book",
+        "name": "窗边文库本",
+        "owner": "雪之下雪乃",
+        "at": {
+          "kind": "place",
+          "id": "侍奉部部室"
+        }
+      },
+      {
+        "id": "club-cups",
+        "template": "cup",
+        "name": "侍奉部茶具一套",
+        "owner": null,
+        "at": {
+          "kind": "place",
+          "id": "侍奉部部室"
+        }
+      },
+      {
+        "id": "corridor-drink",
+        "template": "drink",
+        "name": "贩卖机热罐装咖啡",
+        "quantity": 2,
+        "owner": null,
+        "at": {
+          "kind": "place",
+          "id": "走廊"
+        }
+      },
+      {
+        "id": "class-notice",
+        "template": "notice",
+        "name": "社团与活动通知单",
+        "owner": null,
+        "at": {
+          "kind": "place",
+          "id": "教室"
+        }
+      }
+    ]
+  },
+  "calendarConfig": {
+    "templates": [
+      {
+        "id": "school",
+        "label": "上课日",
+        "flags": {
+          "school": true
+        }
+      },
+      {
+        "id": "weekend",
+        "label": "休息日",
+        "flags": {
+          "school": false
+        }
+      }
+    ],
+    "fallback": "school",
+    "weekly": [
+      {
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "template": "school"
+      },
+      {
+        "weekdays": [
+          0,
+          6
+        ],
+        "template": "weekend"
+      }
+    ],
+    "exceptions": [],
+    "activities": [
+      {
+        "id": "spring-open",
+        "date": "2016-04-11",
+        "time": "15:30",
+        "title": "新学期社团巡礼与侍奉部初遇",
+        "public": true
+      },
+      {
+        "id": "april-commissions",
+        "date": "2016-04-22",
+        "time": "15:30",
+        "title": "侍奉部放学后委托受理",
+        "public": true
+      },
+      {
+        "id": "club-after-school",
+        "date": "2016-05-16",
+        "time": "15:30",
+        "title": "侍奉部放学后活动",
+        "public": true
+      },
+      {
+        "id": "camp-prep",
+        "date": "2016-06-12",
+        "time": "14:00",
+        "title": "初夏休息日 · 合宿话题前夕",
+        "public": true
+      },
+      {
+        "id": "festival-prep",
+        "date": "2016-09-05",
+        "time": "15:30",
+        "title": "文化祭执行委员会筹备",
+        "public": true
+      },
+      {
+        "id": "trip-prep",
+        "date": "2016-11-10",
+        "time": "15:30",
+        "title": "修学旅行分组与放学后部室",
+        "public": true
+      }
+    ]
+  },
+  "locationGraph": {
+    "侍奉部部室": [
+      "走廊"
+    ],
+    "走廊": [
+      "侍奉部部室",
+      "教室",
+      "职员室",
+      "学生会室",
+      "家庭科室",
+      "天台",
+      "校门口"
+    ],
+    "教室": [
+      "走廊"
+    ],
+    "职员室": [
+      "走廊"
+    ],
+    "学生会室": [
+      "走廊"
+    ],
+    "家庭科室": [
+      "走廊"
+    ],
+    "天台": [
+      "走廊"
+    ],
+    "校门口": [
+      "走廊",
+      "网球场",
+      "稻毛海岸站"
+    ],
+    "网球场": [
+      "校门口"
+    ],
+    "稻毛海岸站": [
+      "校门口",
+      "永旺马林皮亚",
+      "比企谷家",
+      "由比滨家",
+      "千叶站",
+      "海滨幕张"
+    ],
+    "永旺马林皮亚": [
+      "稻毛海岸站"
+    ],
+    "比企谷家": [
+      "稻毛海岸站",
+      "由比滨家"
+    ],
+    "由比滨家": [
+      "稻毛海岸站",
+      "比企谷家"
+    ],
+    "千叶站": [
+      "稻毛海岸站",
+      "千叶萨莉亚",
+      "千叶港公园"
+    ],
+    "千叶萨莉亚": [
+      "千叶站"
+    ],
+    "千叶港公园": [
+      "千叶站"
+    ],
+    "海滨幕张": [
+      "稻毛海岸站",
+      "雪之下公寓",
+      "葛西临海水族园"
+    ],
+    "雪之下公寓": [
+      "海滨幕张"
+    ],
+    "葛西临海水族园": [
+      "海滨幕张"
+    ]
+  },
+  "travelTimes": {
+    "侍奉部部室": {
+      "走廊": 30
+    },
+    "走廊": {
+      "侍奉部部室": 30,
+      "教室": 45,
+      "职员室": 60,
+      "学生会室": 60,
+      "家庭科室": 40,
+      "天台": 75,
+      "校门口": 90
+    },
+    "教室": {
+      "走廊": 45
+    },
+    "职员室": {
+      "走廊": 60
+    },
+    "学生会室": {
+      "走廊": 60
+    },
+    "家庭科室": {
+      "走廊": 40
+    },
+    "天台": {
+      "走廊": 75
+    },
+    "校门口": {
+      "走廊": 90,
+      "网球场": 60,
+      "稻毛海岸站": 720
+    },
+    "网球场": {
+      "校门口": 60
+    },
+    "稻毛海岸站": {
+      "校门口": 720,
+      "永旺马林皮亚": 120,
+      "比企谷家": 480,
+      "由比滨家": 540,
+      "千叶站": 600,
+      "海滨幕张": 420
+    },
+    "永旺马林皮亚": {
+      "稻毛海岸站": 120
+    },
+    "比企谷家": {
+      "稻毛海岸站": 480,
+      "由比滨家": 360
+    },
+    "由比滨家": {
+      "稻毛海岸站": 540,
+      "比企谷家": 360
+    },
+    "千叶站": {
+      "稻毛海岸站": 600,
+      "千叶萨莉亚": 240,
+      "千叶港公园": 660
+    },
+    "千叶萨莉亚": {
+      "千叶站": 240
+    },
+    "千叶港公园": {
+      "千叶站": 660
+    },
+    "海滨幕张": {
+      "稻毛海岸站": 420,
+      "雪之下公寓": 540,
+      "葛西临海水族园": 1080
+    },
+    "雪之下公寓": {
+      "海滨幕张": 540
+    },
+    "葛西临海水族园": {
+      "海滨幕张": 1080
+    }
+  }
+}

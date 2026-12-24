@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { WorldProfile } from "../sdk/index.ts";
 import { withVectorRecall, type VectorOptions } from "./vector-world.ts";
-import { composition, copySave, inspectSave, openCatalog, type Stored, visible } from "./save-manager-storage.ts";
+import { readOpeningFields, composition, copySave, inspectSave, openCatalog, type Stored, visible } from "./save-manager-storage.ts";
 import { upgradeManagedCopy, type UpgradeKind } from "./save-manager-upgrade.ts";
 
 type ManagedVector = Omit<VectorOptions, "saveId" | "branchId" | "file">;
@@ -67,6 +67,15 @@ export function createSaveManager<T extends Session>(
 
   return {
     list: catalog.list,
+    previousForm(fields:readonly string[]){
+      for(const entry of catalog.list().reverse()){
+        if(entry.number===active?.row.number || entry.kind!=="branch")continue;
+        const source=catalog.get(entry.number);
+        const answers=readOpeningFields(catalog.path(source.key),fields);
+        if(answers)return {number:source.number,answers};
+      }
+      return null;
+    },
     current: () => active && visible(active.row),
     last: catalog.last,
     newGame: (label: string) => exclusive(() => start(title(label))),
@@ -112,6 +121,14 @@ export function createSaveManager<T extends Session>(
         return visible(catalog.publish({ kind: "checkpoint", label, parent: row.number, initialRevision: revision,
           saveId: row.saveId, branchId: row.branchId, composition: row.composition, key: draft.key, digest }));
       } catch (e) { draft.discard(); throw e; }
+    }),
+    remove: (number: number) => exclusive(async () => {
+      if (active?.row.number === number) {
+        const old = active;
+        active = undefined;
+        await old.game.close();
+      }
+      return catalog.remove(number);
     }),
     use<R>(run: (game: T) => R | Promise<R>): Promise<R> {
       return exclusive(async () => run(current().game));

@@ -10,6 +10,10 @@ export const phoneEvidence: PluginModule = {
   apply(ctx) {
     ctx.provide(PHONE_META, { project(event) {
       const { audience, actor } = object(event.payload) as PhoneMessage;
+      if (["phone.published","phone.commented","phone.liked"].includes(event.type)) {
+        if (!Array.isArray(audience) || actor!==null && !audience.includes(actor)) throw Error("phone_audience_invalid");
+        return { location:null, audience, participants:actor===null?[{kind:"player"}]:[{kind:"actor",actorId:actor}] };
+      }
       if (event.type !== "phone.posted" || !Array.isArray(audience) || !audience.length ||
           (actor !== null && !audience.includes(actor))) throw Error("phone_audience_invalid");
       return { location: null, audience, participants: [
@@ -18,6 +22,7 @@ export const phoneEvidence: PluginModule = {
     } } satisfies EventMetadataProjectorV1);
     ctx.provide(PHONE_QUOTES, { project(event) {
       const { audience, actor, text } = object(event.payload) as PhoneMessage;
+      if ("stickerLabel" in object(event.payload)) return [];
       return actor !== null ? [] : audience.map(recipientId => ({
         recipientId, slot: "phone", kind: "utterance" as const, speaker: { kind: "player" as const }, text, location: "手机",
       }));

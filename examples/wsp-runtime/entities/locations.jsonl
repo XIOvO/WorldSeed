@@ -1,0 +1,2 @@
+{"origin":"design","refs":[],"id":"gate","name":"庭院","description":"校舍入口","exits":["hall"],"travelSeconds":30}
+{"origin":"design","refs":[],"id":"hall","name":"社团室","description":"活动场地","exits":["gate"],"travelSeconds":40}

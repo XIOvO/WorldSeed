@@ -13,7 +13,7 @@ import {TRAVEL_ACTIVITY_V1,type TravelActivityV1} from "../sdk/services/travel-a
 import {planActivityDuration} from "./activity-clock.ts";
 import type {TurnCommitPort} from "../sdk/services/turn.ts";
 
-interface TimedHost extends AtomicGroupPort,TurnCommitPort { history():Event[];service<T>(name:string):T|undefined;execute(command:Command):Receipt; }
+interface TimedHost extends AtomicGroupPort,TurnCommitPort { latestSequence(): number;service<T>(name:string):T|undefined;execute(command:Command):Receipt; }
 export interface TimedActionResult {receipt:Receipt;invitation?:"accepted"|"refused";travelEnded:boolean;}
 /** Structured reminder; no unspoken text is committed when this is raised. */
 export class SpeechBoundaryError extends Error {
@@ -30,7 +30,7 @@ export function createTimedActionSession(host:TimedHost){
   const generic=host.service<ActivityClockV1>(ACTIVITY_CLOCK_V1),travelActivity=generic?service<TravelActivityV1>(TRAVEL_ACTIVITY_V1):undefined;
   if(activeSessions.has(host))throw Error("timed_action_session_exists");activeSessions.add(host);
   let interpreter=createPlayerActionSession(host),generation=0,active:AbortController|undefined,closed=false;
-  const revision=()=>host.history().at(-1)?.sequence??0;
+  const revision=()=>host.latestSequence();
   function begin(signal?:AbortSignal){if(closed)throw Error("timed_action_session_closed");active?.abort();const controller=new AbortController();active=controller;const seq=++generation;return {seq,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60_000),...(signal?[signal]:[])])};}
   function reset(){interpreter.close();interpreter=createPlayerActionSession(host);}
   const fence=(expected:number,seq:number,signal:AbortSignal)=>{if(closed||signal.aborted||seq!==generation||revision()!==expected)throw Error("timed_action_stale");};

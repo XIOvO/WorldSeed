@@ -1,5 +1,6 @@
 import { object, type Json, type WorldProfile } from "../sdk/index.ts";
 import { OPENING_CONTEXT_V1, OPENING_NAVIGATION_V1 } from "../sdk/services/opening.ts";
+import { TRANSCRIPT_CONTEXT_V1 } from "../sdk/services/dialogue-transcript.ts";
 import type { ContextSourceBinding } from "../sdk/services/context.ts";
 import { contextBuilder } from "../plugins/context-builder/index.ts";
 import { navigation, openingNavigation } from "../plugins/navigation/index.ts";
@@ -24,19 +25,26 @@ export function withWorldOpening<T extends WorldProfile>(
     : original === activityNavigation ? openingActivityNavigation
     : original === independentActivityNavigation ? openingIndependentActivityNavigation : original;
   if (!replacement.provides.includes(OPENING_NAVIGATION_V1)) throw Error("opening_navigation_unsupported");
+  const transcript = base.plugins.find(p => p.module.provides.includes(TRANSCRIPT_CONTEXT_V1));
+  const ready = transcript && base.plugins.indexOf(transcript) > base.plugins.indexOf(navigator)
+    ? transcript : navigator;
   const hasBuilder = base.plugins.some(entry => entry.module.id === "context-builder");
   const source = { service: OPENING_CONTEXT_V1, scope: "actor" } as const;
   const plugins: WorldProfile["plugins"][number][] = [];
   for (const entry of base.plugins) {
     if (entry === navigator) {
       plugins.push({ ...entry, module: replacement }, { module: opening, config });
-      if (!hasBuilder) plugins.push({ module: contextBuilder([source]), config: { sources: [source] } });
     } else if (entry.module.id === "context-builder") {
       const settings = object(entry.config);
       const sources = [...settings.sources as unknown as ContextSourceBinding[], source];
       plugins.push({ module: contextBuilder(sources), config: { ...settings, sources: sources.map(binding => ({ ...binding })) } });
     } else {
       plugins.push(entry);
+    }
+    if (!hasBuilder && entry === ready) {
+      const sources: ContextSourceBinding[] = [source];
+      if (transcript) sources.push({ service: TRANSCRIPT_CONTEXT_V1, scope: "actor" });
+      plugins.push({ module: contextBuilder(sources), config: { sources: sources.map(s => ({...s})) } });
     }
   }
   return { ...base, id: `${base.id}-opening`, plugins };

@@ -1,6 +1,6 @@
 import { object, type Json, type WorldProfile } from "../sdk/index.ts";
 import { timedNavigation } from "../plugins/navigation/timed.ts";
-import { timedAgentDialogue,groupTimedAgentDialogue } from "../plugins/dialogue-agent/index.ts";
+import { makeDialogue, perceivedGroupDialogue, timedAgentDialogue,groupTimedAgentDialogue } from "../plugins/dialogue-agent/index.ts";
 import { actorSpeechEvidence,ACTOR_SPEECH_PROJECTOR } from "../plugins/evidence-dialogue/index.ts";
 import { evidenceStore } from "../plugins/evidence/index.ts";
 import type { EvidenceProjectorBinding } from "../sdk/services/evidence.ts";
@@ -9,6 +9,12 @@ import { contextBuilder } from "../plugins/context-builder/index.ts";
 import type { ContextSourceBinding } from "../sdk/services/context.ts";
 import { settlementClock } from "../plugins/world-clock/index.ts";
 import { speechDuration } from "../plugins/speech-duration/index.ts";
+
+export function withDialogueWindow(module:typeof groupTimedAgentDialogue, lines:()=>number){
+  if(module===groupTimedAgentDialogue || module===perceivedGroupDialogue)
+    return makeDialogue(true,true,module===perceivedGroupDialogue,lines);
+  return module;
+}
 
 /** Explicit cold composition; never migrate a pre-settlement save. */
 export function settledWorld(base:WorldProfile,durations:Json,date="2025-04-08",secondOfDay=8*3600,estimator=speechDuration,charactersPerMinute=300):WorldProfile{

@@ -6,7 +6,7 @@ import type { ScheduledOpportunity } from "../sdk/services/gm.ts";
 import { GM_QUEUE_V1, type GmQueueV1 } from "../sdk/services/gm-queue.ts";
 import type { EvidenceHost } from "./evidence.ts";
 
-interface GmHost extends EvidenceHost, AtomicGroupPort { execute(command: Command): Receipt }
+interface GmHost extends EvidenceHost, AtomicGroupPort { latestSequence(): number; execute(command: Command): Receipt }
 const effectPrefix = "gm:effect:";
 const sourceLimit = 24;
 const dispatchBudget = { foreground: 1, background: 4 };
@@ -46,7 +46,7 @@ export async function runGm(host: GmHost, signal: AbortSignal) {
       const decision = await provider.decide(op, signal);
       signal.throwIfAborted();
       if (decision.kind === "decline") {
-        if (host.history().at(-1)?.sequence !== request.ticket.revision) throw Error("gm_decision_stale");
+        if (host.latestSequence() !== request.ticket.revision) throw Error("gm_decision_stale");
         host.execute(finish(op, "declined"));
         result.declined++;
       } else if (decision.kind === "complete") {

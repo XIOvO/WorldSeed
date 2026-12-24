@@ -43,10 +43,13 @@ function matches(answers: OpeningAnswers, when: OpeningAnswers): boolean {
 
 function parseConfig(config: Json, navigation: OpeningNavigationV1 | undefined, relationships: boolean, profile: boolean) {
   const optional = new Set<string>(), hidden = new Set<string>();
+  const multiline = new Set<string>();
+  const actorNotes = new Map<string,string>();
+  const reviewOnly = new Set<string>();
   const shared = new Map<string,string>();
   const source = record(config);
   const fields: OpeningField[] = [];
-  const limit = profile ? 32 : 16;
+  const limit = profile ? 32 : source.reviewLocation === true ? 48 : 16;
   for (const raw of list(source.fields, limit, 1)) {
     const field = record(raw), key = id(field.id);
     if (fields.some(existing => existing.id === key)) invalid();
@@ -60,17 +63,29 @@ function parseConfig(config: Json, navigation: OpeningNavigationV1 | undefined, 
       if (new Set(options.map(option => option.id)).size !== options.length) invalid();
       fields.push({ ...base, kind: "choice", options });
     } else {
+      if ((profile || source.reviewLocation === true) && field.optional === true) optional.add(key);
       if (profile) {
-        if (field.optional === true) optional.add(key);
         if (field.private === true) hidden.add(key);
         if (field.sharedWith !== undefined) shared.set(key,text(field.sharedWith,160));
       }
+      if (field.reviewOnly === true) {
+        reviewOnly.add(key);
+        if (field.knownBy !== undefined) {
+          const actor = text(field.knownBy,160);
+          if(actorNotes.has(actor)) invalid();
+          actorNotes.set(actor,key);
+        }
+        optional.add(key);
+        hidden.add(key);
+      }
+      if (field.multiline === true) multiline.add(key);
       const maxLength = Number(field.maxLength);
-      if (field.kind !== "text" || field.maxLength !== maxLength || !Number.isInteger(maxLength) || maxLength < 1 || maxLength > (hidden.has(key) ? 4000 : 300)) invalid();
+      if (field.kind !== "text" || field.maxLength !== maxLength || !Number.isInteger(maxLength) || maxLength < 1 || maxLength > (hidden.has(key) ? 6000 : field.multiline === true ? 4000 : 300)) invalid();
       fields.push({ ...base, kind: "text", maxLength });
     }
   }
   const actors = new Set(list(source.actors, 128).map(actor => text(actor, 160)));
+  for(const actor of actorNotes.keys()) if(!actors.has(actor)) invalid();
   const personal = new Set(fields.map(field => field.id));
   function keysFor(input: unknown, actor: string) {
     const keys = list(input ?? [], 16).map(id);
@@ -131,12 +146,15 @@ function parseConfig(config: Json, navigation: OpeningNavigationV1 | undefined, 
     }
   }
   const form = { title: text(source.title, 120), fields } satisfies OpeningForm;
+  const publicForm = { ...form, fields: fields.filter(f => !reviewOnly.has(f.id)) };
   for (const [key, actor] of shared) {
     const tie = ties.get(actor);
     if (!tie || ![...tie.byOption.values()].some(option=>option.keys.includes(key))) invalid();
   }
   function startFor(answers: OpeningAnswers) {
-    const eligible = starts.filter(start => matches(answers, start.when));
+    const eligible = source.reviewLocation === true
+      ? starts.filter(start => start.location === (answers["opening-location"] ?? starts[0].location))
+      : starts.filter(start => matches(answers, start.when));
     if (eligible.length !== 1) throw Error(eligible.length ? "opening_start_ambiguous" : "opening_start_unavailable");
     return eligible[0];
   }
@@ -152,6 +170,11 @@ function parseConfig(config: Json, navigation: OpeningNavigationV1 | undefined, 
     };
     const rows = startFor(answers).grants.flatMap((grant, index) =>
       grant.actor === actorId ? [render(grant, "opening-" + index)] : []);
+    const note = actorNotes.get(actorId);
+    if(note && answers[note]) rows.unshift(render({
+      text: "你在故事开始前就知道的关系、共同经历与个人印象。只代表你的视角，未提及的私事未知。",
+      keys: ["family-name","given-name",note].filter(key=>personal.has(key)),
+    },"opening-known"));
     const tie = ties.get(actorId);
     if (tie) {
       const grant = tie.byOption.get(answers[tie.key]) ?? invalid();
@@ -167,7 +190,7 @@ function parseConfig(config: Json, navigation: OpeningNavigationV1 | undefined, 
     return rows;
   }
   function validate(value: unknown) {
-    const answers = readAnswers(form, value, optional, hidden);
+    const answers = readAnswers(form, value, optional, hidden, multiline);
     for (const [key, actor] of shared) {
       const tie = ties.get(actor)!;
       if (Object.hasOwn(answers,key) && !tie.byOption.get(answers[tie.key])!.keys.includes(key))
@@ -175,7 +198,7 @@ function parseConfig(config: Json, navigation: OpeningNavigationV1 | undefined, 
     }
     return {answers,location:startFor(answers).location};
   }
-  return {form, validate, project};
+  return {form:publicForm, validate, project};
 }
 
 /** Trusted application preview. Use only after the live opening has checked the start location. */
@@ -186,7 +209,7 @@ export function reviewProfile(config:Json, answers:OpeningAnswers) {
   return actors.map(actor=>({actor, grants:parsed.project(checked.answers, actor)}));
 }
 
-function readAnswers(form: OpeningForm, value: unknown, optional:Set<string>, hidden:Set<string>): OpeningAnswers {
+function readAnswers(form: OpeningForm, value: unknown, optional:Set<string>, hidden:Set<string>, multiline:Set<string>): OpeningAnswers {
   const fail = (): never => { throw Error("opening_answers_invalid"); };
   const input = record(value, fail), pairs: [string, string][] = [];
   const answers = Object.create(null) as OpeningAnswers;
@@ -195,10 +218,12 @@ function readAnswers(form: OpeningForm, value: unknown, optional:Set<string>, hi
     if (optional.has(field.id) && !Object.hasOwn(input,field.id)) continue;
     const raw = input[field.id];
     if (!Object.hasOwn(input, field.id) || typeof raw !== "string") return fail();
-    const value = hidden.has(field.id) ? raw : raw.trim();
+    const privateField = hidden.has(field.id);
+    const paragraphs = multiline.has(field.id);
+    const value = privateField ? raw : paragraphs ? raw.trim().replace(/\r\n?/gu, "\n") : raw.trim();
     if (field.kind === "choice" ? !field.options.some(option => option.id === value)
       : !value.trim() || value.length > field.maxLength ||
-        /[\u0000-\u001f\u007f]/u.test(hidden.has(field.id) ? value.replace(/[\r\n]/gu,"") : value)) return fail();
+        /[\u0000-\u001f\u007f]/u.test(privateField || paragraphs ? value.replace(/[\r\n]/gu,"") : value)) return fail();
     answers[field.id] = value;
     pairs.push([field.id, value]);
   }

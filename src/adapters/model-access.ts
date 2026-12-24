@@ -1,24 +1,40 @@
+import {decodeOpening} from "./opening-diagnostics.ts";
+import { journalCall } from "./debug-journal.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
+import {compose,parseLayout,validateMessages,wireContext,type Message,type Wire} from "./prompt-layout.ts";
 import PQueue from "p-queue";
 import { categories, preparePrice, ledger, type Pricing, type Rates, type Currency } from "./model-pricing.ts";
 import { object, type Json, type PluginModule, type WorldProfile } from "../sdk/index.ts";
 import { ModelError } from "../sdk/services/model-error.ts";
 import { piDecision, piCharacterDecision, piJapaneseDecision, piCognitionReviewer,
   piIdentityReviewer, piIdentityAuditor } from "../plugins/decision-pi/index.ts";
-import { createPiJsonClient, type PiBinding, type PiAttempt } from "../plugins/decision-pi/json-call.ts";
-import { piCharacterInitializer } from "../plugins/decision-pi/character-initializer.ts";
-import { piPassageReviewer } from "../plugins/decision-pi/passage.ts";
-import { attributedSummary, type SummaryGrant } from "../plugins/decision-pi/summary.ts";
+import { createPiJsonClient, type PiBinding, type PiAttempt } from "../plugins/decision-pi/public.ts";
+import { piCharacterInitializer } from "../plugins/decision-pi/public.ts";
+import { piPassageReviewer } from "../plugins/decision-pi/public.ts";
+import { attributedSummary, type SummaryGrant } from "../plugins/decision-pi/public.ts";
 import type { OpeningDirector } from "./gm-opening.ts";
 
-export const tasks = ["character", "summary", "cognition", "identity", "initialization", "opening", "passage"] as const;
+export const tasks = ["character", "summary", "cognition", "identity", "initialization", "opening", "gm", "routing", "passage"] as const;
 export type ModelTask = typeof tasks[number];
 type Entry = WorldProfile["plugins"][number];
+export interface SamplingParams {
+  topP?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
+  seed?: number;
+}
+export const samplingContext = new AsyncLocalStorage<SamplingParams | undefined>();
+
 export interface ModelPreset {
   provider: string;
   model: string;
   timeoutMs?: number;
   maxTokens?: number;
   temperature?: number;
+  topP?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
+  seed?: number;
   usdPerMillion?: Rates;
   pricing?: Pricing;
 }
@@ -30,12 +46,22 @@ interface Route {
   model: string;
   mode: PiBinding["mode"];
 }
+export type ModelObservation = Pick<Route, "task" | "providerId" | "model" | "mode"> & {
+  messages?:readonly Message[];
+  recall?:unknown[];
+  actor?: string; system: string; input: string; output?: string; error?: string; ms: number;
+  usage?: {input:number; output:number; cacheRead:number; cacheWrite:number};
+  estimate?: {amount:number; currency:string};
+};
 export interface ModelAccessOptions {
+  chatCompletions?:boolean;
+  layout?:unknown;
+  observe?: (record: ModelObservation) => void;
   providers: Record<string, Pick<PiBinding, "provider" | "mode" | "apiKey">>;
   models: Record<string, ModelPreset>;
   defaultModel?: string;
   tasks?: Partial<Record<ModelTask, string>>;
-  allow?: (request: Readonly<Route & Pick<PiAttempt, "systemPrompt" | "prompt" | "actorId">>) => boolean;
+  allow?: (request: Readonly<Route & Pick<PiAttempt, "systemPrompt" | "prompt" | "actorId"> & {messages?:readonly Message[]}>) => boolean;
   limits?: { concurrency?: number; maxQueued?: number; maxCalls?: number; budgetUsd?: number; budgetCny?: number };
 }
 type Totals = Route & Rates & { calls: number; missingUsage: number; estimatedUsd: number | null; estimatedCny: number | null };
@@ -48,6 +74,8 @@ function fail(code: string): never { throw new ModelError(code, false); }
 
 /** One trusted application instance per session. No global provider registry or stored credentials. */
 export function createModelAccess(options: ModelAccessOptions) {
+  let layout=parseLayout(options.layout??{mode:"legacy"},tasks);
+  if(!options.chatCompletions&&layout.mode==="messages") throw Error("messages_transport_required");
   const { defaultModel, allow } = options;
   const routes = new Map(Object.entries(options.tasks ?? {}));
   const models = new Map(Object.entries(structuredClone(options.models)));
@@ -84,19 +112,23 @@ export function createModelAccess(options: ModelAccessOptions) {
     } else if (source.mode !== "offline" || source.apiKey !== undefined) throw Error("model_provider_invalid");
     const model = source.provider.getModels().find(m => m.id === spec.model && m.provider === source.provider.id);
     if (!model) throw Error("pi_model_unavailable");
-    integer(spec.timeoutMs ?? 30000, 1, 50000);
+    integer(spec.timeoutMs ?? 30000, 1, 180000);
     integer(model.contextWindow, 1);
-    integer(spec.maxTokens ?? 2048, 1, Math.min(4096, model.maxTokens, model.contextWindow - 1));
+    integer(spec.maxTokens ?? 2048, 1, Math.min(16384, model.maxTokens, model.contextWindow - 1));
     const t = spec.temperature;
     if (t !== undefined && (!Number.isFinite(t) || t < 0 || t > 2)) throw Error("model_config_invalid");
+    if (spec.topP !== undefined && (!Number.isFinite(spec.topP) || spec.topP <= 0 || spec.topP > 1)) throw Error("model_config_invalid");
+    if (spec.frequencyPenalty !== undefined && (!Number.isFinite(spec.frequencyPenalty) || spec.frequencyPenalty < -2 || spec.frequencyPenalty > 2)) throw Error("model_config_invalid");
+    if (spec.presencePenalty !== undefined && (!Number.isFinite(spec.presencePenalty) || spec.presencePenalty < -2 || spec.presencePenalty > 2)) throw Error("model_config_invalid");
+    if (spec.seed !== undefined && (!Number.isSafeInteger(spec.seed) || spec.seed < 0)) throw Error("model_config_invalid");
     const price = preparePrice(spec.pricing, spec.usdPerMillion);
     if (capped && !price) throw Error("model_price_required");
     if (price && capped && books[price.currency].budget === undefined) throw Error("model_currency_budget_required");
     prices.set(name, price);
   }
 
-  function resolve(task: ModelTask, outputCap = 4096) {
-    const preset = routes.get(task) ?? defaultModel;
+  function resolve(task: ModelTask, outputCap = 16384, explicit?:readonly Message[], extraObserver?:ModelAccessOptions["observe"]) {
+    const preset = routes.get(task) ?? (task==="gm" || task==="routing" || task==="initialization" && !defaultModel ? routes.get("opening") : undefined) ?? defaultModel;
     if (!preset) throw Error("model_route_missing:" + task);
     const spec = models.get(preset)!;
     const { provider, apiKey, mode } = providers.get(spec.provider)!;
@@ -105,21 +137,27 @@ export function createModelAccess(options: ModelAccessOptions) {
     const book = price && books[price.currency];
     const window = provider.getModels().find(m => m.id === spec.model)!.contextWindow;
     const maxTokens = Math.min(outputCap, spec.maxTokens ?? 2048);
+    const sampling: SamplingParams | undefined =
+      spec.topP !== undefined || spec.frequencyPenalty !== undefined || spec.presencePenalty !== undefined || spec.seed !== undefined
+        ? { topP: spec.topP, frequencyPenalty: spec.frequencyPenalty, presencePenalty: spec.presencePenalty, seed: spec.seed }
+        : undefined;
     const reservation = capped && price ? price.reserve(window, maxTokens) : 0;
     const config = { provider: provider.id, mode, model: spec.model, timeoutMs: spec.timeoutMs ?? 30000, maxTokens };
 
-    function check(request: PiAttempt) {
+    function check(request: PiAttempt,messages?:readonly Message[]) {
       if (request.signal.aborted) fail("pi_cancelled");
       request.authorize?.();
       if (!allow) return;
       try {
-        if (allow({ ...route, actorId: request.actorId, systemPrompt: request.systemPrompt, prompt: request.prompt }) === true) return;
+        if (allow({ ...route, actorId: request.actorId, systemPrompt: request.systemPrompt, prompt: request.prompt, messages }) === true) return;
       } catch { /* fail closed without surfacing application details */ }
       fail("model_export_denied");
     }
     const binding: PiBinding = { provider, mode, apiKey, temperature: spec.temperature,
       async dispatch(request, send) {
-        check(request);
+        const messages=explicit??compose(layout,task,request);
+        const wire:Wire={messages};
+        check(request,messages);
         if (queue.pending >= concurrency && queue.size >= maxQueued) fail("model_queue_full");
         // Cancel only waiting jobs. A running request occupies its slot until the transport settles.
         const waiting = new AbortController();
@@ -128,7 +166,7 @@ export function createModelAccess(options: ModelAccessOptions) {
         try {
           return await queue.add(async () => {
             request.signal.removeEventListener("abort", cancel);
-            check(request);
+            check(request,messages);
             if (request.signal.aborted) fail("pi_cancelled");
             if (calls >= maxCalls) fail("model_call_limit");
             if (book?.budget !== undefined && book.spent + book.uncertain + book.reserved + reservation > book.budget) fail("model_budget_exceeded");
@@ -141,13 +179,23 @@ export function createModelAccess(options: ModelAccessOptions) {
             calls++;
             if (book) book.reserved += reservation;
             let measured = false;
+            const started = performance.now();
+            const observe = (result: Partial<ModelObservation>) => {
+              for(const listener of [options.observe,extraObserver,mode==="remote"?journalCall:undefined]) try {
+                listener?.({ task, providerId: provider.id, model: spec.model, mode,messages:wire.sent,
+                  actor: request.actorId, system: request.systemPrompt, input: request.prompt, recall:request.recall,
+                  ms: performance.now() - started, ...result });
+              } catch { /* Diagnostics are optional and cannot change billing or retries. */ }
+            };
             try {
-              const response = await send();
+              const response = await wireContext.run(wire,()=>samplingContext.run(sampling,send));
+              let estimate: ModelObservation["estimate"];
               const usage = response.usage;
               const reported = usage && categories.every(k => Number.isSafeInteger(usage[k]) && usage[k] >= 0)
                 && categories.some(k => usage[k] > 0);
               if (reported || price?.mode === "request") {
                 const cost = price ? price.charge(usage) : 0;
+                if (price) estimate = {currency: price.currency, amount: cost / 1e9};
                 if (book) book.spent += cost;
                 for (const row of rows) {
                   if (row.estimatedUsd !== null) row.estimatedUsd += cost / 1e9;
@@ -157,8 +205,17 @@ export function createModelAccess(options: ModelAccessOptions) {
                 }
                 measured = true;
               }
-              check(request);
+              check(request,messages);
+              if (options.observe||extraObserver||mode==="remote") {
+                observe({output: response.content.filter(c => c.type === "text").map(c => c.text).join("\n"),
+                  error: response.stopReason === "error" || response.stopReason === "aborted" ? response.stopReason : undefined,
+                  usage: reported ? {input:usage.input, output:usage.output, cacheRead:usage.cacheRead, cacheWrite:usage.cacheWrite} : undefined,
+                  estimate});
+              }
               return response;
+            } catch (error) {
+              observe({error: error instanceof ModelError ? error.message : "transport_failed"});
+              throw error;
             } finally {
               if (book) book.reserved -= reservation;
               if (!measured) {
@@ -173,8 +230,8 @@ export function createModelAccess(options: ModelAccessOptions) {
     return { binding, config };
   }
   // Pin the business task, interface and plugin variant. The transient client never owns save data.
-  function entry(task: ModelTask, build: (binding: PiBinding) => PluginModule): Entry {
-    const { binding, config } = resolve(task);
+  function entry(task: ModelTask, build: (binding: PiBinding) => PluginModule, observer?:ModelAccessOptions["observe"]): Entry {
+    const { binding, config } = resolve(task,16384,undefined,observer);
     const inner = build(binding);
     const module: PluginModule = { ...inner, id: "managed-" + inner.id,
       apply(ctx, saved: Json) {
@@ -186,16 +243,42 @@ export function createModelAccess(options: ModelAccessOptions) {
     return { module, config: { schema: 1, task } };
   }
 
+  function director(task:"gm"|"routing"|"initialization") {
+    return async (system:string,input:string,signal:AbortSignal)=>{
+      const {binding,config}=resolve(task,task==="routing"?256:task==="gm"?1536:16384);
+      const client=createPiJsonClient(config,binding);
+      try{return await client.call(system,input,v=>v,signal);}
+      finally{client.close();}
+    };
+  }
+
   return {
-    character(options: { variant?: "standard" | "state" | "japanese"; vector?: boolean; rerank?: boolean; retry?: boolean } = {}) {
+    planScene:director("gm"),
+    routeScene:director("routing"),
+    initializeCast:director("initialization"),
+    setPromptLayout(value:unknown){
+      if(!options.chatCompletions) throw Error("messages_transport_required");
+      layout=parseLayout(value,tasks);
+    },
+    async completeMessages(task:ModelTask,input:readonly Message[],signal?:AbortSignal){
+      if(!options.chatCompletions) throw Error("messages_transport_required");
+      const messages=validateMessages(input);
+      const {binding,config}=resolve(task,16384,messages);
+      const client=createPiJsonClient(config,binding);
+      try{return await client.call("",messages.map(m=>m.content).join(""),v=>String(v),signal,{decode:s=>s});}
+      finally{client.close();}
+    },
+    character(options: { observe?:ModelAccessOptions["observe"];variant?: "standard" | "state" | "japanese"; vector?: boolean; rerank?: boolean; retry?: boolean;
+      expressions?:PiBinding["expressions"];storyContext?:boolean;reference?:PiBinding["reference"];protocol?:PiBinding["protocol"]; onPresentation?:PiBinding["onPresentation"] } = {}) {
       const { variant = "standard", retry = false, vector = false, rerank } = options;
       const order = rerank ? "rerank" : undefined;
       return entry("character", b => {
+          b={...b,expressions:options.expressions,storyContext:options.storyContext,reference:options.reference,protocol:options.protocol,onPresentation:options.onPresentation};
         if (variant === "state") return piCharacterDecision(b, retry, vector, order);
         if (variant === "japanese") return piJapaneseDecision(b, retry, vector, order);
         if (variant !== "standard") throw Error("model_character_variant_invalid");
         return piDecision(b, true, retry, vector, order);
-      });
+      },options.observe);
     },
     summary(format: "dialogue" | "events", grant?: SummaryGrant, retry = false) {
       if (format !== "dialogue" && format !== "events") throw Error("summary_format_invalid");
@@ -215,6 +298,18 @@ export function createModelAccess(options: ModelAccessOptions) {
     },
     initialization(retry = false) { return entry("initialization", b => piCharacterInitializer(b, retry)); },
     passage() { return entry("passage", piPassageReviewer); },
+    async reviewDraft(system:string,input:string,signal:AbortSignal){
+      const {binding,config}=resolve("opening");
+      const client=createPiJsonClient(config,binding);
+      try{return await client.call(system,input,v=>v,signal,{decode:decodeOpening});}
+      finally{client.close();}
+    },
+    async openingDraft(system:string,input:string,signal:AbortSignal){
+      const {binding,config}=resolve("opening");
+      const client=createPiJsonClient(config,binding);
+      try{return await client.call(system,input,v=>v,signal);}
+      finally{client.close();}
+    },
     opening(): OpeningDirector {
       const { binding, config } = resolve("opening");
       return async (brief, signal) => {

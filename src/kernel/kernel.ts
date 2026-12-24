@@ -343,9 +343,19 @@ export class Kernel {
     } finally { this.busy = false; }
   }
 
-  history(): Event[] {
+  latestSequence(): number {
     if (this.closed) throw new Error("kernel_unavailable");
-    return this.db.prepare("SELECT * FROM events ORDER BY sequence").all().map(row => ({ sequence: Number(row.sequence), commandId: String(row.command_id), type: String(row.type), payload: decode(row.payload) }));
+    return this.revision();
+  }
+
+  history(): Event[] {
+    return this.historySince(0);
+  }
+
+  historySince(cursor: number): Event[] {
+    if (this.closed) throw new Error("kernel_unavailable");
+    if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error("event_cursor_invalid");
+    return this.db.prepare("SELECT * FROM events WHERE sequence > ? ORDER BY sequence").all(cursor).map(row => ({ sequence: Number(row.sequence), commandId: String(row.command_id), type: String(row.type), payload: decode(row.payload) }));
   }
   close() { if (!this.closed) { this.ready = false; this.closed = true; this.snapshots.clear(); this.db.close(); } }
 }

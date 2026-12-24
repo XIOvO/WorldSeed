@@ -1,0 +1,8 @@
+{
+  "mode": "messages",
+  "instructions": [
+    {"id":"acting","task":"character","priority":100,"content":"当前扮演{{char}}。保持自己的措辞和人际边界，用自然的对话回应，不要逐条解释心理活动。"},
+    {"id":"place","task":"character","priority":50,"enabled":false,"content":"当前地点为{{location}}。注意周围环境，不要重复描写。"},
+    {"id":"opening","task":"opening","priority":60,"content":"开局场景简洁，给玩家留下自己选择行动的余地。"}
+  ]
+}

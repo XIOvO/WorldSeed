@@ -1,6 +1,8 @@
+import { sendChat } from "./models/provider-chat.ts";
 import { createProvider, envApiKeyAuth, type Model, type ProviderStreams } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
-import { createModelAccess, tasks, type ModelAccessOptions, type ModelPreset, type ModelTask } from "./model-access.ts";
+import {wireContext} from "./prompt-layout.ts";
+import { createModelAccess, samplingContext, tasks, type ModelAccessOptions, type ModelPreset, type ModelTask } from "./model-access.ts";
 
 interface Endpoint {
   baseUrl: string;
@@ -51,7 +53,7 @@ export function parseModelConfig(input: unknown): ModelConfig {
   const windows = new Map<string, number>();
   for (const [id, m] of Object.entries(config.models)) {
     name(id);
-    fields(m, ["provider", "model", "contextWindow", "maxTokens", "timeoutMs", "temperature", "pricing", "usdPerMillion"]);
+    fields(m, ["provider", "model", "contextWindow", "maxTokens", "timeoutMs", "temperature", "topP", "frequencyPenalty", "presencePenalty", "seed", "pricing", "usdPerMillion"]);
     if (typeof m.provider !== "string" || !Object.hasOwn(config.providers, m.provider) ||
         typeof m.model !== "string" || !m.model || m.model.length > 240 || /[\s\x00-\x1f\x7f]/.test(m.model) ||
         !Number.isSafeInteger(m.contextWindow)) invalid();
@@ -72,17 +74,45 @@ export function parseModelConfig(input: unknown): ModelConfig {
 function compatible(id: string, endpoint: Endpoint, specs: ModelPresetWithWindow[], transport: typeof fetch) {
   const { baseUrl } = endpoint;
   const models = new Map<string, Model<"openai-completions">>();
-  for (const m of specs) models.set(m.model, {
-    id: m.model, name: m.model, api: "openai-completions", provider: id, baseUrl,
-    reasoning: false, input: ["text"], contextWindow: m.contextWindow, maxTokens: 4096,
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    compat: { supportsStore: false, supportsDeveloperRole: false, supportsReasoningEffort: false,
-      supportsUsageInStreaming: endpoint.streamUsage ?? true, maxTokensField: endpoint.maxTokensField ?? "max_tokens" },
-  });
+  for (const m of specs) {
+    const prev = models.get(m.model);
+    const cap = Math.max(prev?.maxTokens ?? 4096, m.maxTokens ?? 4096);
+    models.set(m.model, {
+      id: m.model, name: m.model, api: "openai-completions", provider: id, baseUrl,
+      reasoning: false, input: ["text"], contextWindow: m.contextWindow, maxTokens: Math.min(cap, Math.max(4096, m.contextWindow - 1)),
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      compat: { supportsStore: false, supportsDeveloperRole: false, supportsReasoningEffort: false,
+        supportsUsageInStreaming: endpoint.streamUsage ?? true, maxTokensField: endpoint.maxTokensField ?? "max_tokens" },
+    });
+  }
   const send: typeof fetch = (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url !== baseUrl + "/chat/completions") throw Error("model_endpoint_mismatch");
-    return transport(input, { ...init, redirect: "error" });
+    const sampling = samplingContext.getStore();
+    let nextInit: RequestInit = { ...init, redirect: "error" };
+    if (sampling && typeof nextInit.body === "string") {
+      try {
+        const parsed = JSON.parse(nextInit.body) as Record<string, unknown>;
+        if (sampling.topP !== undefined) parsed.top_p = sampling.topP;
+        if (sampling.frequencyPenalty !== undefined) parsed.frequency_penalty = sampling.frequencyPenalty;
+        if (sampling.presencePenalty !== undefined) parsed.presence_penalty = sampling.presencePenalty;
+        if (sampling.seed !== undefined) parsed.seed = sampling.seed;
+        nextInit = { ...nextInit, body: JSON.stringify(parsed) };
+      } catch {
+        // Leave body untouched if non-JSON.
+      }
+    }
+    const wire=wireContext.getStore();
+    if(wire){
+      if(typeof nextInit.body!=="string") throw Error("model_body_invalid");
+      const body=JSON.parse(nextInit.body);
+      if(wire.messages){
+        body.messages=wire.messages;
+        nextInit={...nextInit,body:JSON.stringify(body)};
+      }
+      wire.sent=body.messages;
+    }
+    return sendChat(transport, input, nextInit);
   };
   const api = openAICompletionsApi();
   const streams: ProviderStreams = {
@@ -95,7 +125,7 @@ function compatible(id: string, endpoint: Endpoint, specs: ModelPresetWithWindow
 type ModelPresetWithWindow = ModelConfig["models"][string];
 type Grant = NonNullable<ModelAccessOptions["allow"]>;
 type ResolveKey = (provider: string, baseUrl: string) => string;
-function assemble(config: ModelConfig, key: ResolveKey, allow: Grant, transport: typeof fetch) {
+function assemble(config: ModelConfig, key: ResolveKey, allow: Grant, transport: typeof fetch, hooks?:Pick<ModelAccessOptions,"layout"|"observe">) {
   const providers: ModelAccessOptions["providers"] = {};
   for (const [id, p] of Object.entries(config.providers)) {
     const specs = Object.values(config.models).filter(m => m.provider === id);
@@ -103,15 +133,15 @@ function assemble(config: ModelConfig, key: ResolveKey, allow: Grant, transport:
       provider: compatible(id, p, specs, transport), mode: "remote", apiKey: key(id, p.baseUrl),
     };
   }
-  return createModelAccess({ ...config, providers, allow });
+  return createModelAccess({ ...config, providers, allow,chatCompletions:true,layout:hooks?.layout,observe:hooks?.observe });
 }
 
-export function configuredModels(input: unknown, key: ResolveKey, allow: Grant, transport: typeof fetch = fetch) {
-  return assemble(parseModelConfig(input), key, allow, transport);
+export function configuredModels(input: unknown, key: ResolveKey, allow: Grant, transport: typeof fetch = fetch,hooks?:Pick<ModelAccessOptions,"layout"|"observe">) {
+  return assemble(parseModelConfig(input), key, allow, transport,hooks);
 }
 
 export function modelRoute(config: ModelConfig, task: ModelTask) {
-  const preset = config.tasks?.[task] ?? config.defaultModel;
+  const preset = config.tasks?.[task] ?? (task==="gm" || task==="routing" || task==="initialization" && !config.defaultModel?config.tasks?.opening:undefined) ?? config.defaultModel;
   if (!tasks.includes(task) || !preset || !Object.hasOwn(config.models, preset)) throw Error("model_route_missing");
   const model = config.models[preset];
   const provider = config.providers[model.provider];

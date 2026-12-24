@@ -1,0 +1,5 @@
+{"origin":"design","refs":[],"id":"cut","action":"选剪纸","text":"选择了剪纸","result":"custom","setFlags":["paper"]}
+{"origin":"design","refs":[],"id":"paint","action":"选绘画","text":"选择了绘画","result":"custom","setFlags":[]}
+{"origin":"design","refs":[],"id":"fixed","action":"拧紧螺钉","text":"已修复灯架","result":"custom","setFlags":[]}
+{"origin":"design","refs":[],"id":"done","action":"展示剪纸","text":"剪纸展演完成","result":"custom","setFlags":[]}
+{"origin":"design","refs":[],"id":"drawn","action":"展示画作","text":"绘画展演完成","result":"custom","setFlags":[]}

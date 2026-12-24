@@ -16,7 +16,9 @@ export const NAV_ACTIONS="world.player-capability.navigation.v1",TIME_ACTIONS="w
 const empty=():PlayerActionPlan=>({before:[],after:[],seconds:0,minimumSeconds:0,start:null});
 const SPEAK:ActionDescriptor={id:"dialogue.speak.v1",description:"Speak aloud to the current scene",fields:[{name:"text",description:"Spoken reply",maxLength:2000}]};
 function duration(estimator:SpeechDurationV1,clock:ActivityClockV1,words:string[]){const n=estimator.seconds(words);if(!Number.isSafeInteger(n)||n<0)throw Error("speech_duration_invalid");const seconds=Math.max(1,n),now=clock.view(),remaining=Math.min((Math.floor(now.second/86400)+1)*86400-now.second,now.activity?now.activity.endSecond-now.second:Infinity);if(seconds>remaining)throw Error("speech_boundary_exceeded");return seconds;}
-function field(name:string,description:string,values:readonly string[]){return {name,description,kind:"choice" as const,options:values.map(value=>({value,label:value}))};}
+function field(name:string,description:string,values:readonly string[]){
+  if(values.length>18)return {name,description,kind:"literal" as const,maxLength:160};
+  return {name,description,kind:"choice" as const,options:values.map(value=>({value,label:value}))};}
 
 /** Dialogue capability bridge, uses existing prepared owner and independently selected decision provider. */
 function createSpeechPlayerActions(useProvisionalDialogue: boolean, withState = false, perceived = false): PluginModule {
@@ -101,13 +103,30 @@ export const navigationPlayerActions:PluginModule={id:"player-actions-navigation
     if (input.recipients.length && (input.recipients.length !== 1 || input.recipients[0] !== companion)) throw Error("dialogue_recipient_required");
     return [companion];
   }
-  ctx.provide(NAV_ACTIONS,{namespaces:["move","talk"],describe,context:()=>({location:location.view().location,exits:location.view().exits}),validate(a){return describe().some(d=>d.id===a.id)&&location.view().exits.includes(a.args.destination)&&(a.id!=="navigation.invite"||dialogue.available().includes(a.args.companion));},participants,async plan(i,signal){
+  // This scope is owned by one mounted game. The web save lock serializes the entire journey.
+  let trip:{actor:string;path:string[];index:number;approved:boolean}|undefined;
+  async function withItinerary<T>(actor:string,path:string[],run:()=>Promise<T>){
+    if(trip || !path.length || path.length>10)throw Error("invalid_itinerary");
+    trip={actor,path:[...path],index:0,approved:false};
+    try{return await run()}finally{trip=undefined}
+  }
+  ctx.provide(NAV_ACTIONS,{...{withItinerary},namespaces:["move","talk"],describe,
+  parseLiteral(_id,key,input){
+    const values=key==="destination"?location.view().exits:dialogue.available();
+    const matches=values.filter(v=>input.includes(v));
+    return matches.length===1?matches[0]:undefined;
+  },context:()=>({location:location.view().location,exits:location.view().exits}),validate(a){return describe().some(d=>d.id===a.id)&&location.view().exits.includes(a.args.destination)&&(a.id!=="navigation.invite"||dialogue.available().includes(a.args.companion));},participants,async plan(i,signal){
     const {destination,companion}=i.action.args;let before:ActionPlanStep[]=[],seconds=0,accepted=true;
-    if(i.action.id==="navigation.invite"){
+    const leg=trip && trip.actor===companion && trip.path[trip.index]===destination &&
+      (!trip.index || location.current()===trip.path[trip.index-1]) ? trip : undefined;
+    if(trip && !leg)throw Error("itinerary_changed");
+    if(i.action.id==="navigation.invite" && !leg?.approved){
+      const target=leg?.path.at(-1)??destination;
       participants(i);const words=i.speech,o=turn.observe(companion,words??(i.input||"Player invites you to travel together (non-spoken action)."));if(o.self.id!==companion)throw Error("observation_actor_mismatch");
-      const mode=words===null?" The input is a non-spoken action; never claim the player spoke.":"",descriptors=[{id:"travel.accept.v1",description:`Independently accept the invitation to ${destination}.${mode}`,fields:SPEAK.fields},{id:"travel.refuse.v1",description:`Independently decline the invitation to ${destination}.${mode}`,fields:SPEAK.fields}];
+      const mode=words===null?" The input is a non-spoken action; never claim the player spoke.":"",descriptors=[{id:"travel.accept.v1",description:`Independently accept the invitation to ${target}.${mode}`,fields:SPEAK.fields},{id:"travel.refuse.v1",description:`Independently decline the invitation to ${target}.${mode}`,fields:SPEAK.fields}];
       const c=validateChoice(await turn.decide(o,descriptors,signal),descriptors);accepted=c.capability==="travel.accept.v1";seconds=duration(estimator,clock,words===null?[c.args.text]:[words,c.args.text]);before=[{step:{type:words===null?"talk.invitation-action":"talk.invitation",mode:"prepared",payload:{actor:companion,text:words,destination}},candidate:{text:c.args.text,accepted}}];
     }
+    if(leg && accepted){leg.approved=true;leg.index++;}
     const start=accepted?travel.start(i.requestId,destination):null;return {...empty(),before,after:accepted?[{step:{type:"move.depart",mode:"sync",payload:{id:i.requestId,destination,companion:i.action.id==="navigation.invite"?companion:null}},candidate:null}]:[],seconds,minimumSeconds:seconds,start,...(i.action.id==="navigation.invite"?{result:{invitation:accepted?"accepted":"refused"}}:{})};
   }} satisfies PlayerCapabilityV1);
 }};

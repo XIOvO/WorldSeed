@@ -40,6 +40,7 @@ export async function boot(profile: WorldProfile, path = ":memory:", layout?: St
     }
     kernel.seal();
     return { execute: kernel.execute.bind(kernel), history: kernel.history.bind(kernel),
+      latestSequence: kernel.latestSequence.bind(kernel), historySince: kernel.historySince.bind(kernel),
       prepareGroup(request: GroupRequest, signal?: AbortSignal) { if (closed) throw Error("host_closed"); return kernel.prepareGroup(request, signal); },
       executeGroup(ticket: GroupTicket, candidates: readonly Json[]) { if (closed) throw Error("host_closed"); return kernel.executeGroup(ticket, candidates); },
       cancelGroup(ticket: GroupTicket) { if (closed) throw Error("host_closed"); return kernel.cancelGroup(ticket); },

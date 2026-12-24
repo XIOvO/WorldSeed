@@ -13,7 +13,7 @@ import { PLAYER_DIALOGUE_VIEW_V1, type PlayerDialogueViewV1 } from "../../sdk/se
 export const SPEECH_CAPABILITY = "world.capability.speech.v1";
 
 /** Cold replacement of the dialogue owner; new profile/save, not an overlay writer. */
-function makeDialogue(timed:boolean,group=false,perceived=false):PluginModule { return {
+export function makeDialogue(timed:boolean,group=false,perceived=false,historyLines?:()=>number):PluginModule { return {
   id: "dialogue-agent", version: group?"3.0.0":timed?"2.0.0":"1.0.0", inject: [DOMAIN_REGISTRY, PREPARED_REGISTRY, LOCATION_V1,...(perceived?[PERCEPTION_V1]:[]),...(timed?[TRAVEL_V1]:[])], provides: [DIALOGUE_V1, SCENE_V1, SPEECH_CAPABILITY,...(group?[DIALOGUE_TRANSCRIPT_V1,TRANSCRIPT_CONTEXT_V1,PLAYER_DIALOGUE_VIEW_V1]:[])],
   apply(ctx, config) {
     const perception = perceived ? ctx.get(PERCEPTION_V1) as PerceptionV1 : undefined;
@@ -31,13 +31,21 @@ function makeDialogue(timed:boolean,group=false,perceived=false):PluginModule { 
       if (player.length > 4000 || reply.length > 2000) throw Error("dialogue_too_long");
       return [{ type: "talk.spoke", payload: { character: actor, player, reply, location: location.current(), audience } }];
     };
-    const domain = domainRegistry(ctx).register({ namespace: "talk", initial: { turns: [],...(group?{transcript:[],invitations:[]}: {}) }, commands: timed?{}:{
+    const domain = domainRegistry(ctx).register({ namespace: "talk", initial: { turns: [],...(group?{transcript:[],invitations:[]}: {}) }, commands: timed?(group?{
+      "talk.ambient":(_state,payload)=>{
+        const p=object(payload),speaker=string(p.speaker),text=string(p.text),audience=available();
+        if(!audience.includes(speaker) || p.location!==location.current() || !text.trim() || text.length>360)
+          throw Error("ambient_speech_invalid");
+        return [{type:"talk.ambient",payload:{speaker,text,location:location.current(),audience}}];
+      }
+    }:{}):{
       "talk.say": (_state, payload) => {
         const p = object(payload), actor = string(p.character);
         if (!available().includes(actor)) throw Error("character_unavailable");
         return speak(actor, string(p.text), string(object(characters[actor]).reply));
       },
     }, reducers: { "talk.spoke": (state, payload) => {const p=object(payload);return { ...object(state),turns: [...(object(state).turns as Json[]), payload],...(group?{transcript:[...(object(state).transcript as Json[]),{speaker:null,text:p.player,location:p.location,audience:p.audience},{speaker:p.character,text:p.reply,location:p.location,audience:p.audience}]}:{}) };},...(timed?{"talk.invitation-answered":(state:Json)=>state}:{}),...(group?{
+      "talk.ambient":(state:Json,payload:Json)=>({...object(state),transcript:[...(object(state).transcript as Json[]),payload]}),
       "talk.actor-spoke":(state:Json,payload:Json)=>({...object(state),transcript:[...(object(state).transcript as Json[]),payload]}),
       "talk.invited":(state:Json,payload:Json)=>({...object(state),invitations:[...(object(state).invitations as Json[]),payload]}),
     }:{}) } });
@@ -75,8 +83,16 @@ function makeDialogue(timed:boolean,group=false,perceived=false):PluginModule { 
       ctx.provide(TRANSCRIPT_CONTEXT_V1,{read(query){
         if(query.scope!=="actor"||!available().includes(query.actorId)||query.location!==location.current())return [];
         const label = perception?.view(query.actorId).label ?? ((id: string) => id);
-        const all=transcript.utterances(),invites=transcript.invitations(),heard=all.filter(u=>u.location===query.location&&u.audience.includes(query.actorId)).slice(-12),observed=invites.filter(u=>u.location===query.location&&u.audience.includes(query.actorId)).slice(-4);
-        return heard.length||observed.length?[{id:"actual-utterances",revision:`${all.length}:${invites.length}`,audience:{kind:"actor",actorId:query.actorId},stability:"dynamic",priority:90,required:false,text:JSON.stringify({recentActualUtterances:heard.map(u=>({speaker:u.speaker === null ? null : label(u.speaker),text:u.text.slice(0,400)})),recentNonspokenInvitations:observed.map(u=>({actor:label(u.actor),destination:u.destination}))})}]:[];
+        const all=transcript.utterances(),invites=transcript.invitations(),heard=all.filter(u=>u.location===query.location&&u.audience.includes(query.actorId)).slice(-(historyLines?.() ?? 12)),observed=invites.filter(u=>u.location===query.location&&u.audience.includes(query.actorId)).slice(-4);
+        const recentActualUtterances=heard.map(u=>({speaker:u.speaker === null ? null : label(u.speaker),text:u.text.slice(0,400)}));
+        const recentNonspokenInvitations=observed.map(u=>({actor:label(u.actor),destination:u.destination}));
+        const encode=()=>JSON.stringify({recentActualUtterances,recentNonspokenInvitations});
+        let text=encode();
+        while(text.length>16000 && recentActualUtterances.length>1){
+          recentActualUtterances.shift();
+          text=encode();
+        }
+        return heard.length||observed.length?[{id:"actual-utterances",revision:`${all.length}:${invites.length}`,audience:{kind:"actor",actorId:query.actorId},stability:"dynamic",priority:90,required:false,text}]:[];
       }} satisfies ContextSourceV1);
     }
     const turns = () => (object(domain.read()).turns as Json[]).map(object);
@@ -94,7 +110,9 @@ function makeDialogue(timed:boolean,group=false,perceived=false):PluginModule { 
       const visible = available();
       if (!visible.includes(actor)) throw Error("character_unavailable");
       const raw = normalizeAgentObservation({ self: { id: actor, profile: String(object(characters[actor]).profile) }, scene: { location: location.current(), visibleCharacterIds: visible }, playerText: text,
-        recentPublicDialogue: turns().filter(t => t.location === location.current() && Array.isArray(t.audience) && t.audience.includes(actor)).slice(-12).map(publicTurn) });
+        // The configurable group transcript already includes both speakers.
+        // Repeating paired turns would bypass the line limit in legacy prompts.
+        recentPublicDialogue: historyLines && group ? [] : turns().filter(t => t.location === location.current() && Array.isArray(t.audience) && t.audience.includes(actor)).slice(-12).map(publicTurn) });
       return perception ? projectObservation(perception.view(actor), raw) : raw;
     } };
     // Legacy single-owner turn execution must not bypass the clock in the opt-in composition.

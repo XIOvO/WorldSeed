@@ -58,6 +58,8 @@ export const storyFlags: PluginModule = {
             cursor = sequence;
             const fields = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
             for (const rule of bindings.get(type)!) {
+              const threshold=(rule as FlagBinding & {notBefore?:string}).notBefore;
+              if(threshold && stamp<parseStoryTime(threshold)) continue;
               if (!Object.entries(rule.where ?? {}).every(([key, value]) => Object.hasOwn(fields, key) && fields[key] === value)) continue;
               const previous = changes[rule.flag]?.at(-1) ?? state.history[rule.flag]?.at(-1);
               if (previous && stamp < parseStoryTime(previous.at)) throw Error("flag_time_regressed");

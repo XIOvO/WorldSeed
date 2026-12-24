@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { PERCEPTION_V1, RECORD_RECOGNITION, type RecognitionUpdate } from "../sdk/services/perception.ts";
 import { PHONE_V1, type PhoneV1 } from "../sdk/services/phone.ts";
 import { phoneSession } from "./phone.ts";
@@ -65,7 +66,7 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
       (type, payload, id, actor) => exclusive(async () => {
         requireStarted();
         maintenance.beforeCommit();
-        if (actor && activate) await activate([actor], host.history().at(-1)?.sequence ?? 0, lifetime.signal);
+        if (actor && activate) await activate([actor], host.latestSequence(), lifetime.signal);
         const receipt = host.execute({id,type,payload});
         return { receipt, maintenance: await maintain() };
       }));
@@ -79,11 +80,23 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
       } : await maintain(),
       opening: opening && {
         form: opening.form, preview: opening.preview, current: opening.current,
-        confirm: (answers: unknown, signal?: AbortSignal) => exclusive(async () => {
-          const receipt = opening.confirm(answers, signal);
+        confirm: (answers: unknown, signal?: AbortSignal, extras?:import("./opening.ts").OpeningExtras) => exclusive(async () => {
+          const receipt = opening.confirm(answers, signal, extras);
           return { receipt, maintenance: await maintain() };
         }),
       },
+      storyEvent:(type:"wsp.respond"|"talk.ambient"|"wsp.choose"|"wsp.introduce"|"wsp.react"|"wsp.observe",payload:Record<string,string>)=>exclusive(async()=>{
+        requireStarted();
+        if(type==="talk.ambient")maintenance.beforeCommit();
+        const receipt=host.execute({id:randomUUID(),type,payload});
+        return {receipt,maintenance:await maintain()};
+      }),
+      itemAction: (action:string,id:string,target?:string) => exclusive(async()=>{
+        requireStarted();
+        maintenance.beforeCommit();
+        const receipt=host.execute({id:randomUUID(),type:"items.act",payload:{action,id,...(target?{target}:{})}});
+        return {receipt,maintenance:await maintain()};
+      }),
       list: () => opening && !opening.current() ? [] : session.list(),
       interpret: (input: string, signal?: AbortSignal) => exclusive(() => {
         requireStarted();
@@ -103,7 +116,7 @@ export async function openPlayerWorld(profile: PlayerWorldProfile, path = ":memo
       catchUp: () => exclusive(maintain),
       activateCharacter: activate && ((actorId: string, signal?: AbortSignal) => exclusive(async () => {
         requireStarted();
-        const revision = host.history().at(-1)?.sequence ?? 0;
+        const revision = host.latestSequence();
         const activationSignal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]);
         return (await activate([actorId], revision, activationSignal)) !== revision;
       })),

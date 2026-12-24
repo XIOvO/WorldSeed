@@ -1,0 +1,3 @@
+{"origin":"design","refs":[],"id":"signup","initial":false,"notice":"notice","description":"已开放报名"}
+{"origin":"design","refs":[],"id":"cancelled","initial":false,"description":"展览取消"}
+{"origin":"design","refs":[],"id":"submitted","initial":false,"description":"表格已交"}

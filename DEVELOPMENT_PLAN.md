@@ -631,6 +631,14 @@ npm.cmd run check 及 node --test --test-concurrency=5 tests/*.test.ts 全部通
 
 [模型配置及连接测试](MODEL_ACCESS.md)已复用 Pi AI 0.84.1 的流式 Chat Completions 适配器。支持按量、整次阶梯、按次、倍率、独立人民币与美元预算。运行初始化生成未跟踪的本地 data/models.json 模板，已核验列表和离线模拟。TypeScript 及架构检查通过，相关离线测试 149/149，含新增 8 项。PowerShell 入口通过语法检查，-List 与 -Task summary 离线运行通过，未运行真实网络或计费操作。测试范围继续排除依赖子进程的命令行与双语导入用例。
 
+### R6 第一切片：本地 Web 桥接与 Galgame 表现前端（2026-12-18 / verified）
+
+目标：在不改动 `architecture-lock.json` 锁定底座与根目录运行依赖的前提下，建立最小可玩本地 Web 桥接与独立 React + PixiJS 前端骨架，验证外部资源包只读挂载、开局表单、玩家可见投影、对话、移动、表情/姿势切换与逐帧口型叠加。首版试玩组合使用独立 `oregairu-club`（侍奉部、雪之下雪乃、由比滨结衣，离线规则模型优先），前端与桥接保持对世界与素材包通用、缺失素材优雅降级。
+
+允许文件：本台账、`src/worlds/oregairu-club.ts`、`src/adapters/asset-pack.ts`、`src/adapters/web-projection.ts`、`src/web-server.ts`、`tests/web-bridge.test.ts`、独立前端子目录 `web/**`（含独立 `web/package.json`）。禁止修改 `src/kernel`、`src/host`、既有 `src/sdk`、`architecture-lock.json`、根目录 `package.json` 依赖或既有存档格式；外部素材包仅只读代理，不拷入仓库。基线 `npm.cmd run check` 通过，`tests/architecture.test.ts` 2/2 通过。
+
+2026-12-18 验收证据：新增离线侍奉部组合 `oregairu-club`、外部素材包与 `game2` `chara_info.rpy` 口型贴片解析器（优先标准中景 `M`，回退大特写 `L`，实测解析 1,291 条）、纯玩家可见投影 `web-projection.ts`、Node 本地桥接 `web-server.ts`（`/pack/` 与 `/game2-assets/` 只读代理，避免与 Vite `/assets/` 冲突），以及独立 `web/`（Vite + React 19 + TypeScript + PixiJS v8，含 `ActorRenderer` 抽象、表情交叉淡入淡出、打字机驱动口型动画、说话高亮、呼吸补间与 BGM 控制器）。根目录 `npm.cmd run check` 通过，`architecture.test.ts`、`sdk-contracts.test.ts`、`web-bridge.test.ts`、`oregairu-school.test.ts` 全部通过（15/15），`web/` `npm.cmd run build` 通过。浏览器在 `http://127.0.0.1:3000` 实测 0 控制台报错，开局表单、双人 `M` 景无重叠站位、表情切换、`M` 景口型贴片对齐、群聊队列推进、刷新读档恢复及 `16:00` 黄昏切景均已验证；已知小项：`1440×900` 下打开右侧「表情与口型」抽屉会遮挡右侧角色脸部，待下一切片优化自动让位。
+
 ## 变更审批
 
 - 世界内容新增加、功能插件兼容实现独立升级：不需要修改 kernel、已有 SDK 或其它插件；需替换与兼容测试。
@@ -640,3 +648,73 @@ npm.cmd run check 及 node --test --test-concurrency=5 tests/*.test.ts 全部通
 ## 首版完成标准
 
 两个世界在同一核心上可独立建立/加载，玩家身份、自由输入、真实角色认知与回应、时空/Flag、NPC 自主活动/通信、多层记忆、公开前端和存档连续性具备实际证据。任一兼容规则 provider 替换不需要改动其它插件和 Kernel；可选玩法缺失时基础游玩仍可进行。第一版只用原创世界，真实 IP 内容和商业发行另行安排。
+
+### R6 手机社交（2026-12-19）
+
+可选社交组合，玩家与角色贴图、动态、指定联系人、点赞和评论，复用时钟、GM 与获权证据。范围为本台账、src/plugins/{phone,decision-v1-adapter,decision-pi}、src/adapters/phone.ts、src/worlds/{phone,oregairu-club}.ts、src/web-server.ts、web/src 手机相关代码与测试。保留旧组合，不改锁定底座和既有 SDK。
+
+已在独立副本通过 427/427 测试、Web 构建与 13 个图片引用的本地 HTTP 校验。Web 默认用独立 -social 存档，--legacy-phone 保留旧入口。动态按发布时的联系人范围投递，17:00 至 21:00 之间时钟推进时每位好友每天有一次发帖机会。离线使用示例规则，接入真实模型的组合可调用 withSocialPhone。证据按受众隔离，是否形成长期记忆由已装配的日结模块决定。未调用付费模型。
+
+### R6 贴图库（2026-12-19）
+本地基于手机社交版本，在 src/adapters/sticker*.ts、src/web-server.ts、src/plugins/phone、src/plugins/decision-v1-adapter、src/worlds/phone.ts、web/src 手机界面、tests/sticker*.ts 及本台账实现素材导入、编辑、授权、收藏和选图。旧档与基础契约不改。只使用离线测试。
+
+本地副本 430/430 测试通过，类型检查与前端构建通过。示例 ZIP 的 6 张 PNG 及标签全部导入，逐张 HTTP 读取成功。离线私信输入「今天好尴尬」收到「融化了」。自定义贴图保存在 data/sticker-library，角色只获得获准的候选标签、名称及 ID，未调用远程模型。
+
+### R7 本地只读调试面板（2026-12-19）
+范围为 D1 运行与事件、D2 规则决策与 Pi 调用、D3 档案与分层记忆、D4 提示词中的召回来源。允许修改本台账、src/web-server.ts、src/adapters/debug*.ts、src/plugins/decision-v1-adapter/index.ts、src/debug-demo.ts、tests/debug*.test.ts、web/src/main.tsx、web/src/debug/*、docs/debug-panel.md。仅离线验证，不更改内核、宿主、SDK、存档格式或现有测试。
+调用观测加入 src/adapters/model-access.ts 的可选回调，用于记录实际经托管通道发出的请求。离线示例使用独立内存世界。
+
+本地副本验证记录：434/434 测试通过，类型检查与 Web 构建通过。Edge 实测规则决策、三天示例、角色切换和从召回定位私信证据。当前 Web 世界仍为规则驱动，CIF、L1、L2、L3 和提示词召回通过独立校园示例验收。真实远端模型、外部检索、GM 专用面板与重放未验收。启动与限制见 docs/debug-panel.md。
+
+### R8 可选 USearch 召回（2026-12-19）
+仅修改本台账、package.json、package-lock.json、src/adapters/vector-index.ts、src/adapters/usearch.ts、tests/usearch.test.ts。保留原有精确检索，离线验证，不改 SDK 或存档。
+
+USearch 2.26.5（npm usearch，Apache-2.0）可选 Windows x64 本机验证。withVectorRecall / openVectorIndex 参数 backend 优先，其次环境变量 WORLDSEED_VECTOR_BACKEND。默认 exact，auto 在已授权条目至少 512 时尝试原生索引，不可用时回到精确检索。usearch 要求安装依赖且超过 120 条才有必要剪枝。按存档、分支、角色、模型、日期和内容快照隔离，只复用最近一份内存索引。最多取 120 个候选，沿用原余弦阈值和前 40 排序。内存图变化时需重建，可能漏召回，未启用向量的世界不受影响。
+
+全套 436/436，调整搜索范围后类型检查与架构、向量专项 15/15 通过。单次离线模拟 2000 条 256 维，20 次查询前 40 重合 799/800，热查询约 5.4 ms，原精确检索 29.2 ms，首次建图查询 329 ms。非真实模型表现，不代表所有数据集。
+
+### R9 Graphology 可选记忆扩展（2026-12-19）
+范围限本台账、package.json、package-lock.json、src/adapters/graph-recall.ts、src/adapters/vector-world.ts、src/plugins/memory-retrieval/index.ts、tests/graph-recall.test.ts。按角色和日期过滤后的记忆建立临时关系子图，测量开销。不改原存档与 SDK。
+联调复现重复向量导致唯一命中丢失，扩展范围至 src/adapters/usearch.ts，候选距离全部相同时退回精确扫描。
+
+2026-12-20 验收：Graphology 0.26.0（MIT，npm）由 withVectorRecall 的 graph:true 或 WORLDSEED_GRAPH_RECALL=1 开启，默认关闭。按角色和日期限定 L1，取至多 4 个直接命中，通过共享证据或相同线索补至多 3 条。无额外向量请求，超过 4096 条文档跳过。尚未构建原作、关系或消息传播图。类型检查与全套 438/438 通过，开启图和向量 auto 后专项 17/17。独立合成测试 2000 条中位 1.07 ms、P95 1.36 ms，4096 条中位 2.17 ms、P95 2.57 ms，含子图构建与遍历，不含模型与其他召回阶段。未验证真实模型的端到端延迟。
+
+### R10 角色 XML 混合协议（2026-12-20）
+范围为本台账、src/plugins/decision-pi/{index,json-call,hybrid}.ts、src/adapters/{model-access,debug-panel}.ts、src/debug-demo.ts、src/web-server.ts、tests/hybrid.test.ts、docs/hybrid.md。保留 JSON 默认，离线验收，单次事务仍只提交一个能力。
+调试示例的分段展示允许修改 web/src/debug/DebugPanel.tsx。
+
+本机分支 440/440 测试通过，类型检查及前端构建通过。三天内存示例在 JSON 和混合协议下均产生 42 条事件，四次请求输入总字符 15383 → 6390。调试页、JS、示例 API HTTP 200。未验证远程计费、正式舞台播放或流式输出。详见 docs/hybrid.md。
+
+### R11 WSP 离线世界包
+范围限定 package.json、src/worlds/wsp、tests/world-package.test.ts、docs/wsp、examples/wsp、schemas/wsp、templates/wsp。验证导入、幂等、委托与过期，复用 Story 与 GM，不修改核心。
+
+
+### R12 WSP 多剧情运行时
+范围 package.json、src/worlds/wsp、src/plugins/wsp-hooks、tests/wsp-runtime.test.ts、docs/wsp、examples/wsp-runtime、schemas/wsp。开局地点、独立 CIF、GM 多钩子与选择、跨日重开。保留旧入口，不修改核心或既有测试。
+
+
+### R13 WSP 联合离线运行
+范围 package.json、src/worlds/wsp、tests/wsp-session.test.ts、docs/wsp/SESSION.md。复用既有记忆、手机、行动解释和只读面板。独立存档，不改核心、旧世界或已有测试。
+
+追加范围 schemas/wsp/records.json。支持角色可选主动联络配置。
+追加范围 web/src/debug/DebugPanel.tsx 现有只读面板显示世界包、剧情、Flag 与手机计数。
+追加范围 src/plugins/wsp-hooks/index.ts。仅在联合配置中让已提交剧情选择带上参与者证据，未决或其他分支不进入记忆。
+
+### R14 轻量开局档案生成
+仅 src/adapters/opening-draft.ts、src/adapters/model-access.ts、src/web-server.ts、tests/opening-draft.test.ts、docs/wsp/OPENING.md。接受前端自定义字段和描述，按世界包与时间界限生成、校验 GM 草案。不改前端、存档、核心或已有测试。
+
+
+### R15 联合开局与跨日验证
+范围 package.json、src/worlds/wsp、src/web-server.ts、tests/wsp-campaign.test.ts、docs/wsp/CAMPAIGN.md。确认后发布独立存档，接入混合召回和 CIF 跨日审查，保持旧入口、前端、SDK、内核和既有测试不变。七至十四日离线回归。
+
+追加 src/plugins/wsp-origins，仅在新存档中投递逐人可见的开局共同经历，供既有事件与记忆系统处理。
+
+### R16 WSP 原作知识检索
+范围 src/worlds/wsp、src/adapters/opening-draft.ts、schemas/wsp/records.json、tests/wsp-knowledge.test.ts、docs/wsp/KNOWLEDGE.md、package.json。导入索引、按可见范围混合检索、GM 与角色提示词、旧包回退和剧情隔离。保留核心及已有测试。
+
+
+### R17 CIF 生成参考
+范围 src/worlds/wsp、src/plugins/wsp-cif、tests/wsp-cif.test.ts、schemas/wsp/records.json、examples/cif-library、docs/wsp/CIF.md。隔离模板、生成候选、只补空缺、按存档持久化与角色私有上下文。保留既有接口、锁与测试。
+
+### R18 可配置消息与调试
+范围 src/adapters/model-access.ts、model-config.ts、debug-panel.ts、prompt-layout.ts、src/web-server.ts、src/plugins/decision-pi、web/src/debug、examples/prompts、docs、tests/prompt-layout.test.ts。保留单条输入，新增可选多轮请求、排序开关和变量、传输观测。无新增服务或数据库。

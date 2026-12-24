@@ -5,7 +5,7 @@ import { object, type Json, type WorldProfile } from "../sdk/index.ts";
 import { parseStoryTime } from "../sdk/services/story.ts";
 import { COGNITION_RETRIEVAL_V1 } from "../sdk/services/cognition-retrieval.ts";
 import { COGNITION_SOURCE, parseActors, type Actor } from "../plugins/character-cif/index.ts";
-import { parseCif04, type Cif04Profile } from "../plugins/character-cif/profile04.ts";
+import { parseCif04, type Cif04Profile } from "../plugins/character-cif/public.ts";
 
 const magic = 0x57434634; // WCF4
 type Snapshot = { actors: Actor[]; cif04: Cif04Profile[] };

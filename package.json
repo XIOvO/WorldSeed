@@ -4,6 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "world:search": "node src/worlds/wsp/cli.ts search",
+    "world:campaign": "node src/worlds/wsp/play.ts --campaign",
+    "world:session": "node src/worlds/wsp/play.ts --session",
+    "world:debug": "npm --prefix web run build && node src/worlds/wsp/play.ts --session --debug",
+    "world:play": "node src/worlds/wsp/play.ts",
+    "world:validate": "node src/worlds/wsp/cli.ts validate",
+    "world:import": "node src/worlds/wsp/cli.ts import",
+    "world:list": "node src/worlds/wsp/cli.ts list",
+    "world:demo": "node src/worlds/wsp/cli.ts demo",
+    "world:preview": "node src/worlds/wsp/cli.ts preview",
     "test": "npm run check && node --test tests/*.test.ts",
     "check": "node node_modules/typescript/bin/tsc --noEmit",
     "start": "node src/cli.ts"
@@ -21,5 +31,9 @@
   "devDependencies": {
     "@types/node": "24.3.0",
     "typescript": "7.0.2"
+  },
+  "optionalDependencies": {
+    "graphology": "0.26.0",
+    "usearch": "2.26.5"
   }
 }

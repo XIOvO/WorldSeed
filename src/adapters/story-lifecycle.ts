@@ -13,12 +13,11 @@ export function runStoryLifecycle(host: Host, signal: AbortSignal, issueOffers: 
   const prefix = unified ? "unified-story" : "story-life";
   try {
     if (!scanSources && (!issueOffers || !story.due())) return { pending: false, failure: false };
-    const history = host.history();
-    let revision = history.at(-1)?.sequence ?? 0;
+    let revision = host.latestSequence();
     const batch = [];
     const cursor = story.cursor();
     if (scanSources) {
-      for (const { sequence, type, payload } of history) {
+      for (const { sequence, type, payload } of host.historySince(cursor)) {
         if (sequence <= cursor || !story.handles(type)) continue;
         if (batch.length === batchSize) break;
         batch.push({ sequence, type, payload });

@@ -125,7 +125,11 @@ export function createWorldMaintenance(host: Host, names: readonly WorldMaintena
         if (!progress || errors.length || evidence?.failure || daily.failures.length || review.failures.length) break;
       }
       if (after && (flags || gm)) {
-        const history = host.history();
+        const cursor = Math.min(
+          flags && flagSource && !flags.pending ? flagSource.cursor() : Infinity,
+          gm && gmQueue && !gm.pending ? gmQueue.cursor() : Infinity,
+        );
+        const history = Number.isFinite(cursor) ? host.historySince(cursor) : [];
         if (flags && flagSource && !flags.pending) flags.pending = hasUnprocessedFlagSources(flagSource, history);
         if (gm && gmQueue && !gm.pending) gm.pending = hasUnprocessedGmSources(gmQueue, history);
       }

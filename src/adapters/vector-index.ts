@@ -1,5 +1,7 @@
+import { journalCandidates } from "./debug-journal.ts";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { buildUSearch, loadUSearch } from "./usearch.ts";
 import type { EmbeddingSpace } from "../sdk/services/embedding.ts";
 import type { VectorEntry, VectorHit, VectorStore } from "../sdk/services/vector-recall.ts";
 
@@ -8,6 +10,7 @@ export interface IndexOptions {
   saveId: string;
   branchId: string;
   minCosine: number;
+  backend?: "exact" | "auto" | "usearch";
 }
 
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -66,7 +69,24 @@ function initialize(db: DatabaseSync) {
 }
 
 /** Dedicated, disposable sidecar. No world tables, text, credentials, or query vectors. */
-export function openVectorIndex({ file, saveId, branchId, minCosine }: IndexOptions): VectorStore {
+export function openVectorIndex({ file, saveId, branchId, minCosine,
+  backend: selected }: IndexOptions): VectorStore {
+  const backend = selected ?? process.env.WORLDSEED_VECTOR_BACKEND ?? "exact";
+  if (!["exact","auto","usearch"].includes(backend)) throw Error("vector_backend_invalid");
+  const Index = backend === "exact" ? undefined : loadUSearch(backend === "usearch");
+  // Keep two recent actors only for small indexes. Large indexes retain the single-slot policy.
+  // Limits refer to raw Float32 pools, not the native graph's process memory.
+  type Snapshot = { signature: string; graph: ReturnType<typeof buildUSearch>; bytes: number };
+  const snapshots = new Map<string, Snapshot>();
+  function remember(scope: string, snapshot: Snapshot) {
+    snapshots.delete(scope);
+    for (const [oldest, previous] of snapshots) {
+      if (snapshots.size < 2 && previous.bytes + snapshot.bytes <= 32 * 1024 * 1024 &&
+          previous.graph.pool.size + snapshot.graph.pool.size <= 40000) break;
+      snapshots.delete(oldest);
+    }
+    snapshots.set(scope, snapshot);
+  }
   if (!valid(saveId) || !valid(branchId) || !Number.isFinite(minCosine) || minCosine < 0 || minCosine > 1 ||
       typeof file !== "string" || !file.endsWith(".vectors.sqlite")) throw Error("vector_config_invalid");
   const db = new DatabaseSync(file);
@@ -74,7 +94,7 @@ export function openVectorIndex({ file, saveId, branchId, minCosine }: IndexOpti
   let closed = false;
   const epoch = (key: string) => db.prepare("SELECT epoch FROM generations WHERE scope=?").get(key)?.epoch ?? 0;
   return {
-    close() { if (!closed) { closed = true; db.close(); } },
+    close() { if (!closed) { closed = true; snapshots.clear(); db.close(); } },
     async prepare(batch, encoder) {
       const { actorId, day, text, signal, rebuild } = batch;
       if (!valid(actorId) || (day !== undefined && (!Number.isSafeInteger(day) || day < 1))) throw Error("vector_scope_invalid");
@@ -94,10 +114,17 @@ export function openVectorIndex({ file, saveId, branchId, minCosine }: IndexOpti
       };
       guard();
       const version = epoch(scope);
-      const rows = day === undefined ? db.prepare("SELECT * FROM vectors WHERE scope=?").iterate(scope)
+      const useGraph = Index && text !== undefined && entries.length >= (backend === "auto" ? 512 : 121);
+      const dataVersion = () => db.prepare("PRAGMA data_version").get()!.data_version;
+      const external = useGraph ? dataVersion() : undefined;
+      const fingerprint = useGraph ? hash([scope,day,entries.map(e=>[e.id,e.day,e.content,e.evidenceIds])]) : "";
+      const signature = (generation:unknown) => hash([fingerprint,external,generation]);
+      const cached = snapshots.get(scope);
+      let graph = useGraph && !rebuild && cached?.signature === signature(version) ? cached.graph : undefined;
+      const rows = graph ? [] : day === undefined ? db.prepare("SELECT * FROM vectors WHERE scope=?").iterate(scope)
         : db.prepare("SELECT * FROM vectors WHERE scope=? AND day=?").iterate(scope, day);
       const removed: string[] = [];
-      const pool = new Map<string, Float32Array>();
+      const pool = graph?.pool ?? new Map<string, Float32Array>();
       for (const row of rows) {
         const token = String(row.entry), e = live.get(token);
         if (!e) { removed.push(token); continue; }
@@ -129,7 +156,7 @@ export function openVectorIndex({ file, saveId, branchId, minCosine }: IndexOpti
       }
       // Never await in SQLite. Reject delayed work after another connection publishes a new snapshot.
       guard();
-      if (epoch(scope) !== version) throw Error("vector_stale");
+      if (epoch(scope) !== version || (useGraph && external !== dataVersion())) throw Error("vector_stale");
       if (missing.length || removed.length || rebuild) {
         db.exec("BEGIN IMMEDIATE");
         try {
@@ -146,13 +173,26 @@ export function openVectorIndex({ file, saveId, branchId, minCosine }: IndexOpti
         } catch (error) { db.exec("ROLLBACK"); throw error; }
       }
       const hits: VectorHit[] = [];
-      if (query) for (const [id, v] of pool) {
+      let candidates: Iterable<readonly [string,Float32Array]> = pool;
+      if (query && useGraph && Index) {
+        try {
+          graph ??= buildUSearch(Index,pool,width);
+          candidates = graph.candidates(query);
+          remember(scope, { signature: signature(epoch(scope)), graph, bytes: pool.size * width * 4 });
+        } catch (error) {
+          snapshots.delete(scope);
+          if (backend === "usearch") throw error;
+        }
+      }
+      if (query) for (const [id, v] of candidates) {
         let score = 0;
         for (let i = 0; i < width; i++) score += v[i] * query[i];
         if (score >= minCosine) hits.push({ id, relevance: Math.min(1, score) });
       }
       hits.sort((a, b) => b.relevance - a.relevance || (a.id < b.id ? -1 : 1));
-      return { encoded: missing.length, hits: hits.slice(0, 40) };
+      const selected = hits.slice(0, 40);
+      if (query) journalCandidates("vector", selected, actorId);
+      return { encoded: missing.length, hits: selected };
     },
   };
 }

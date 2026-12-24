@@ -43,6 +43,24 @@ async function sha256(path: string) {
   for await (const chunk of createReadStream(path)) h.update(chunk);
   return h.digest("hex");
 }
+// Read only player-entered fields. This never mounts or upgrades the source world.
+export function readOpeningFields(file:string, fields:readonly string[]){
+  checkFiles(file,false);
+  const db=new DatabaseSync(file,{readOnly:true});
+  try{
+    const row=db.prepare("SELECT value FROM state WHERE namespace='opening' AND length(value)<=131072").get();
+    if(typeof row?.value!=="string")return null;
+    const data=JSON.parse(row.value)?.answers;
+    if(!data||typeof data!=="object")return null;
+    const answers:Record<string,string>={};
+    for(const field of fields){
+      const v=data[field];
+      if(typeof v==="string"&&v.length<=4000&&v!=="未填写")answers[field]=v;
+    }
+    return Object.keys(answers).length?answers:null;
+  }finally{db.close()}
+}
+
 export function inspectSave(file: string, expected: string, immutable = false) {
   checkFiles(file, immutable);
   const db = new DatabaseSync(file, { readOnly: true });
@@ -167,8 +185,39 @@ export function openCatalog(directory: string) {
       rmdirSync(folder);
     } };
   }
+  function remove(number: number) {
+    const row = get(number);
+    const folder = join(root, row.key);
+    const file = join(folder, "world.sqlite");
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare("UPDATE records SET parent=? WHERE parent=?").run(row.parent, number);
+      const selected = db.prepare("SELECT number FROM selection WHERE slot=1").get()?.number as number | undefined;
+      if (selected === number) {
+        db.prepare("DELETE FROM selection WHERE slot=1").run();
+      }
+      db.prepare("DELETE FROM records WHERE number=?").run(number);
+      if (selected === number) {
+        const fallback = db.prepare("SELECT number FROM records WHERE kind='branch' ORDER BY number DESC LIMIT 1").get()?.number as number | undefined;
+        if (fallback !== undefined) select(fallback);
+      }
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+    try {
+      for (const suffix of ["", ...sidecars]) {
+        if (lstatSync(file + suffix, { throwIfNoEntry: false })?.isFile()) unlinkSync(file + suffix);
+      }
+      if (lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) rmdirSync(folder);
+    } catch {
+      // Directory cleanup is best-effort after catalog commit.
+    }
+    return visible(row);
+  }
   return {
-    root, reserve, get, path, publish, select,
+    root, reserve, get, path, publish, select, remove,
     list: () => (db.prepare("SELECT * FROM records ORDER BY number").all() as unknown as Stored[]).map(visible),
     last: () => db.prepare("SELECT number FROM selection WHERE slot=1").get()?.number as number | undefined,
     close() { try { db.close(); } finally { lease.close(); } },

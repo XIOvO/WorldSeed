@@ -6,7 +6,7 @@ import { castContext } from "../../plugins/canon-context/index.ts";
 import { encounterActions, encounterSignals, SCENE_ACTIONS, SCENE_READY, SCENE_RESULT,
   type Interaction } from "../../plugins/canon-interaction/index.ts";
 import { commission } from "../../plugins/commission/index.ts";
-import { storyCommissionOpportunity } from "../../plugins/commission/opportunity.ts";
+import { storyCommissionOpportunity } from "../../plugins/commission/public.ts";
 import { withStoryFlags, withStoryRules } from "../../worlds/story-world.ts";
 import { withGm } from "../../worlds/gm-campus.ts";
 import { declaredActionWorld } from "../../worlds/declared-action-campus.ts";
