@@ -40,3 +40,18 @@ test("architecture lock: existing kernel, host and SDK cannot drift silently", (
     assert.equal(actual, expected, `${path}: frozen contract changed; require approved ADR, not an automatic lock update`);
   }
 });
+
+test("web layer boundary: src/web has no IP-specific world names or imports", () => {
+  const ipTerms = /雪乃|结衣|八幡|oregairu|chiba|千叶|总武|奉仕部/i;
+  for (const file of files(join(root, "web"))) {
+    const source = readFileSync(file, "utf8");
+    assert.doesNotMatch(source, ipTerms, `${file}: IP-specific identifier belongs in src/worlds, not src/web`);
+    const imports = [...source.matchAll(/(?:\bfrom\s*|\bimport\s*)["']([^"']+)["']/g)].map(m => m[1]);
+    for (const specifier of imports) {
+      if (!specifier.startsWith(".")) continue;
+      const target = relative(root, resolve(dirname(file), specifier)).split(sep);
+      assert.notEqual(target[0], "kernel", `${file}: web must not import kernel directly (${specifier})`);
+      assert.notEqual(target[0], "host", `${file}: web must not import host directly (${specifier})`);
+    }
+  }
+});

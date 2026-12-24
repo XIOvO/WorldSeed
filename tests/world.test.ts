@@ -18,6 +18,9 @@ test("two worlds share the same plugins, retain independent saves and resume wit
   try {
     const a = join(root, "a.sqlite"), b = join(root, "b.sqlite");
     const school = await boot(campus, a);
+    assert.equal(school.latestSequence(), 0);
+    assert.deepEqual(school.historySince(0), []);
+    for (const bad of [-1, NaN, Infinity, 0.5, 2**53]) assert.throws(() => school.historySince(bad), /event_cursor_invalid/);
     let recorded;
     try {
       assert.deepEqual(school.service<LocationV1>(LOCATION_V1)?.view(), { location: "教室", exits: ["图书馆"] });
@@ -28,7 +31,13 @@ test("two worlds share the same plugins, retain independent saves and resume wit
       assert.deepEqual(school.execute(talk("say", "管理员")), recorded);
       assert.throws(() => school.execute(talk("say", "同桌")), /command_id_conflict/);
       assert.equal(school.history().length, 2);
+      assert.equal(school.latestSequence(), 2);
+      assert.deepEqual(school.historySince(1), recorded.events);
+      assert.deepEqual(school.historySince(2), []);
+      assert.deepEqual(school.historySince(999), []);
     } finally { await school.close(); }
+    assert.throws(() => school.latestSequence(), /kernel_unavailable/);
+    assert.throws(() => school.historySince(0), /kernel_unavailable/);
     const hash = () => createHash("sha256").update(readFileSync(a)).digest("hex");
     const before = hash();
     await assert.rejects(boot(village, a), /composition_incompatible/);
@@ -45,6 +54,8 @@ test("two worlds share the same plugins, retain independent saves and resume wit
       assert.equal(reopened.service<DialogueV1>(DIALOGUE_V1)?.history().length, 1);
       assert.deepEqual(reopened.execute(talk("say", "管理员")), recorded);
       assert.equal(reopened.history().length, 2);
+      assert.equal(reopened.latestSequence(), 2);
+      assert.deepEqual(reopened.historySince(1), recorded.events);
     } finally { await reopened.close(); }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
@@ -103,6 +114,7 @@ test("cross-owner event and failed reducer roll back the whole turn and never wr
     assert.throws(() => game.execute({ id: "retry", type: "fixture.fail", payload: null }), /fixture_failure/);
     assert.equal(game.service<{ read(): number }>("fixture.view.v1")?.read(), 0);
     assert.deepEqual(game.history(), []);
+    assert.equal(game.latestSequence(), 0);
     const result = game.execute({ id: "retry", type: "fixture.ok", payload: null });
     assert.equal(result.revision, 1);
     assert.equal(game.service<{ read(): number }>("fixture.view.v1")?.read(), 2);

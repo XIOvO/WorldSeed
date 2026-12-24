@@ -48,7 +48,7 @@ const typed = mockTypedDecision(req => {
   assert.equal(action.type, "choice");
   const choice = Object.keys(action.criteria).find(key => action.criteria[key].startsWith("Wait for an explicitly"))!;
   const probabilities = Object.fromEntries(Object.keys(action.criteria).map(key => [key, Number(key === choice)]));
-  return { model: "fixture", answers: { action: { type: "choice", choice, confidence: 1, probabilities }, speech: { type: "boolean", probability: 0 } } };
+  return { model: "fixture", answers: { action: { type: "choice", choice, confidence: 1, probabilities }, speech: { type: "boolean", probability: 0 }, silence: { type: "boolean", probability: 0 } } };
 });
 
 function profile(beforeGenerate: () => void | Promise<void> = () => {}, beforeReview: () => void = () => {}, expectedSources = ["talk.spoke"]) {
@@ -416,7 +416,7 @@ test("player action model sees player-witnessed dialogue and excludes an NPC-onl
     assert.equal(action.type, "choice");
     const choice = Object.keys(action.criteria).find(key => action.criteria[key].startsWith("Wait for an explicitly"))!;
     const probabilities = Object.fromEntries(Object.keys(action.criteria).map(key => [key, Number(key === choice)]));
-    return { model: "fixture", answers: { action: { type: "choice", choice, confidence: 1, probabilities }, speech: { type: "boolean", probability: 0 } } };
+    return { model: "fixture", answers: { action: { type: "choice", choice, confidence: 1, probabilities }, speech: { type: "boolean", probability: 0 }, silence: { type: "boolean", probability: 0 } } };
   });
   const base = profile();
   const plugins = base.plugins.map(p => p.module.id === "typed-decision-mock" ? { ...p, module: typed } : p);

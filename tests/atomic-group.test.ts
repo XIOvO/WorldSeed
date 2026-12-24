@@ -64,7 +64,7 @@ if (crashing) {
         assert.throws(() => h.execute({id:"group",type:"first.add",payload:3}), /command_id_conflict/);
       } finally { await h.close(); }
       const reopened = await boot(profile,path);
-      try { assert.deepEqual(views(reopened),[3,5]); assert.deepEqual(reopened.prepareGroup(plan("group")),{kind:"committed",receipt}); assert.equal(reopened.history().length,2); } finally { await reopened.close(); }
+      try { assert.deepEqual(views(reopened),[3,5]); assert.deepEqual(reopened.prepareGroup(plan("group")),{kind:"committed",receipt}); assert.equal(reopened.history().length,2); assert.equal(reopened.latestSequence(),2); assert.deepEqual(reopened.historySince(1),receipt.events.slice(1)); } finally { await reopened.close(); }
     } finally { rmSync(dir,{recursive:true,force:true}); }
   });
 

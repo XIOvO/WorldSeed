@@ -10,7 +10,8 @@ import {endMemoryDay} from "../src/adapters/daily-memory.ts";
 import {DAILY_GENERATOR_V2,DAILY_MEMORY_V2,type DailyGeneratorV2,type DailyMemoryV2} from "../src/sdk/services/daily-memory.ts";
 import {fauxProvider,fauxAssistantMessage} from "@earendil-works/pi-ai";
 import {piDecision} from "../src/plugins/decision-pi/index.ts";
-import {groupSettledWorld} from "../src/worlds/settled-campus.ts";
+import {openPromptPresetsStore} from "../src/adapters/prompt-presets.ts";
+import {withDialogueWindow,groupSettledWorld} from "../src/worlds/settled-campus.ts";
 import {interpretedWorld} from "../src/worlds/interpreted-campus.ts";
 import {createTimedActionSession} from "../src/adapters/timed-action.ts";
 import {catchUpEvidence} from "../src/adapters/evidence.ts";
@@ -60,4 +61,32 @@ test("group timed: Pi faux independent choices and daily memory receive actual u
   const base=dailyMemoryCampus({module:piDecision({provider:faux.provider,mode:"offline"},true),config:{provider:faux.provider.id,model:"fixture",mode:"offline",timeoutMs:5000,maxTokens:1024}},{module:generator,config:null});
   const p=groupSettledWorld(interpretedWorld(base,{module:typed,config:null}),{"教室":{"图书馆":30},"图书馆":{"教室":40}});
   const h=await boot(p);try{const s=createTimedActionSession(h);await s.speakGroup(["同桌","班长"],"大家好");const ended=await endMemoryDay(h,"close-day");assert.deepEqual(ended.memory.failures,[]);assert.equal(ended.memory.recorded,2);const memory=h.service<DailyMemoryV2>(DAILY_MEMORY_V2)!;assert.deepEqual(memory.read("同桌")[0].entries.map(e=>e.content),["大家好","同桌回复","班长回复"]);assert.equal(memory.read("管理员").length,0);s.close();}finally{await h.close();}
+});
+
+test("preset window persists and changes live without deleting heard speech",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"dialogue-window-"));
+  try {
+    const store=openPromptPresetsStore(dir);
+    for(const historyLines of [0,129,1.5,"2"])
+      assert.throws(()=>store.applyLayout({mode:"messages",historyLines}));
+    store.savePreset({name:"Window",layout:{mode:"messages",historyLines:2},apply:true});
+    let n=openPromptPresetsStore(dir).view().active.historyLines!;
+    assert.equal(n,2);
+    const p=profile(async o=>say(o.self.id));
+    const h=await boot({...p,plugins:p.plugins.map(x=>({...x,module:withDialogueWindow(x.module,()=>n)}))},join(dir,"test.sqlite"));
+    try {
+      const s=createTimedActionSession(h);
+      const read=()=>JSON.parse(h.service<ContextSourceV1>(TRANSCRIPT_CONTEXT_V1)!.read({
+        scope:"actor",actorId:"同桌",location:"教室",visibleCharacterIds:["同桌","班长"],playerText:"新问题"
+      })[0].text).recentActualUtterances;
+      await s.speakGroup(["同桌","班长"],"你好");
+      assert.deepEqual(read().map((x:{text:string})=>x.text),["同桌","班长"]);
+      n=1;
+      assert.equal(read()[0].text,"班长");
+      n=32;
+      for(let i=0;i<5;i++) await s.speakGroup(["同桌","班长"],"继续"+i);
+      assert.equal(read().length,18);
+      s.close();
+    }finally{await h.close()}
+  }finally{rmSync(dir,{recursive:true,force:true})}
 });

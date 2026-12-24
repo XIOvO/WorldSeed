@@ -161,3 +161,31 @@ test("command-line simulation and argument errors never read keys", async () => 
   await assert.rejects(runModelCheck([...flags, "--task", "character"], key), /model_arguments_invalid/);
   await assert.rejects(runModelCheck(["--live", "--list"], key), /model_arguments_invalid/);
 });
+for(const [baseUrl,native] of [["https://api.anthropic.com/v1","messages"],["https://api.cohere.ai/v2","chat"]]){
+ test("Pi runtime reads native "+native+" text and usage",async()=>{
+ const config=settings();
+ config.providers.a={baseUrl};
+ let called=false;
+ const result=await checkModel(config,"character",{key:"abc-private",transport:async(url,init)=>{
+ called=true;
+ assert.equal(url,baseUrl+"/"+native);
+ const headers=new Headers(init?.headers);
+ const body=JSON.parse(String(init?.body));
+ assert.equal(body.stream,false);
+ assert.equal(body.max_tokens,256);
+ assert.match(JSON.stringify(body),/worldseed-1/);
+ const content=[{type:"text",text:'{"id":"worldseed-1","ok":true}'}];
+ const tokens={input_tokens:40,output_tokens:12};
+ if(native==="messages"){
+ assert.equal(headers.get("x-api-key"),"abc-private");
+ assert.equal(headers.has("authorization"),false);
+ return Response.json({content,usage:tokens});
+ }
+ assert.equal(headers.get("authorization"),"Bearer abc-private");
+ return Response.json({message:{content},usage:{tokens}});
+ }});
+ assert.ok(called);
+ assert.equal(result.validJsonShape,true,result.error);
+ assert.equal(result.usage.tasks[0].input,40);
+ });
+}
